@@ -39,7 +39,7 @@ export function VisionPanel({
       .visionConfig()
       .then((value) => {
         if (!Number.isSafeInteger(value.profile_id) || value.profile_id < 0)
-          throw new Error("视觉配置返回无效，请重试");
+          throw new Error("Visual config returned invalid; retry");
         if (active) {
           setId(String(value.profile_id));
           setSavedId(String(value.profile_id));
@@ -66,9 +66,9 @@ export function VisionPanel({
     try {
       await api.saveVisionConfig(Number(id));
       setSavedId(id);
-      toast.success("视觉配置已保存，下次图片识别时生效");
+      toast.success("Visual config saved; applies to next image recognition");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "保存失败，请重试");
+      toast.error(error instanceof Error ? error.message : "Save failed, please retry");
     } finally {
       setSaving(false);
     }
@@ -79,15 +79,15 @@ export function VisionPanel({
       <Card className="xl:col-span-2">
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-            <EyeIcon className="size-4 text-muted-foreground" /> 独立视觉模型
-            {savedId !== null && <Badge variant="secondary">{savedId === "0" ? "未启用" : "已启用"}</Badge>}
+            <EyeIcon className="size-4 text-muted-foreground" /> a separate vision model
+            {savedId !== null && <Badge variant="secondary">{savedId === "0" ? "Disabled" : "Enabled"}</Badge>}
           </CardTitle>
-          <CardDescription>为图片识别单独指定模型，保存后从下一次识别开始生效。</CardDescription>
+          <CardDescription>Specify a model for image recognition; saved settings apply from the next scan.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           {loading || profilesLoading ? (
             <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2Icon className="size-4 animate-spin" /> 正在加载配置…
+              <Loader2Icon className="size-4 animate-spin" /> Loading configuration……
             </p>
           ) : null}
           {error || profilesError ? (
@@ -105,21 +105,21 @@ export function VisionPanel({
                 }}
                 disabled={loading || profilesLoading}
               >
-                <RefreshCwIcon /> 重新加载
+                <RefreshCwIcon /> Reload
               </Button>
             </div>
           ) : null}
           <div className="space-y-2">
-            <Label htmlFor="vision-profile">图片识别模型</Label>
+            <Label htmlFor="vision-profile">Image recognition model</Label>
             <Select value={id} onValueChange={setId} disabled={unavailable}>
               <SelectTrigger id="vision-profile" className="w-full" aria-describedby="vision-profile-help">
-                <SelectValue placeholder="选择模型配置" />
+                <SelectValue placeholder="Select Model Configuration" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="0">关闭图片识别</SelectItem>
+                <SelectItem value="0">Close image recognition</SelectItem>
                 {missing && (
                   <SelectItem value={id} disabled>
-                    配置 #{id} 不可用，请重新选择
+                    Configuration #{id} unavailable, please retry the selection
                   </SelectItem>
                 )}
                 {profiles.map((profile) => (
@@ -130,40 +130,40 @@ export function VisionPanel({
               </SelectContent>
             </Select>
             <p id="vision-profile-help" className="text-xs leading-relaxed text-muted-foreground">
-              请选择支持图片输入的模型。主对话模型和轮询配置不受此设置影响。
+              Please choose a model that supports image input. The main chat model and the round-robin configuration are unaffected by this setting.
             </p>
           </div>
           {!profilesLoading && !profilesError && profiles.length === 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3 text-sm">
-              <span>还没有模型配置，先添加一个支持图片输入的模型。</span>
+              <span>No model configured yet; add one that supports image input first.</span>
               <Button variant="outline" size="sm" onClick={onCreate}>
-                新建模型配置
+                Create Model Config
               </Button>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-3 border-t pt-4">
             <Button size="sm" onClick={save} disabled={unavailable || !dirty || missing}>
-              {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />} {saving ? "保存中…" : "保存视觉配置"}
+              {saving ? <Loader2Icon className="animate-spin" /> : <SaveIcon />} {saving ? "Saving…" : "Save visual config"}
             </Button>
             {dirty && (
               <Button variant="ghost" size="sm" disabled={saving} onClick={() => setId(savedId ?? "0")}>
-                撤销修改
+                Revert Changes
               </Button>
             )}
             <span role="status" className="text-xs text-muted-foreground">
-              {dirty ? "有未保存的修改" : savedId !== null && !error ? "与已保存配置一致" : ""}
+              {dirty ? "Unsaved changes" : savedId !== null && !error ? "Matches saved configuration" : ""}
             </span>
           </div>
         </CardContent>
       </Card>
       <Card className="gap-3">
         <CardHeader>
-          <CardTitle className="text-sm">使用说明</CardTitle>
+          <CardTitle className="text-sm">Usage Instructions</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm leading-relaxed text-muted-foreground">
-          <p>图片只发送给此处选定的模型，主 Agent 接收文字摘要。</p>
-          <p>支持任务工作目录中的 PNG、JPEG 图片，单张最大 5 MiB。</p>
-          <p>选择“关闭图片识别”并保存后，Agent 将无法调用图片识别工具。</p>
+          <p>Images sent only to selected model; main Agent receives text summary.</p>
+          <p>Supports PNG, JPEG images in task working directory, max 5 MiB per file.</p>
+          <p>After selecting "Disable Image Recognition" and saving, the Agent will no longer be able to call image recognition tools.</p>
         </CardContent>
       </Card>
     </div>

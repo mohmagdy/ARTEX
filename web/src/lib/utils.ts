@@ -5,16 +5,16 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-// 抽屉/对话框(Sheet/Dialog)的 onInteractOutside 关闭判定辅助。
+// 抽屉/Chat框(Sheet/Dialog)  onInteractOutside Close判定辅助.
 //
-// 背景:抽屉内的 Radix 弹层(Select 下拉、DropdownMenu、Popover 等)会 portal 到抽屉
-// 之外。开着弹层时点遮罩/抽屉外想收起它,这一次 pointerdown 会被 Select 和 Sheet 两个
-// DismissableLayer 同时处理;Select 先关闭且是 discrete 事件、React 会同步 flush,于是
-// 轮到 Sheet 的处理器时弹层的 data-state 早已翻成 closed —— 在"当下"检测弹层是否打开
-// 天然不可靠(实测已验证)。
+// 背景:抽屉内  Radix 弹层(Select 下拉, DropdownMenu, Popover etc.)会 portal 到抽屉
+// 之外.开着弹层时点遮罩/抽屉外想收起它,这一times pointerdown 会被 Select 和 Sheet 两
+// DismissableLayer 同时处理;Select 先Close且是 discrete event, React 会同步 flush,at是
+// round到 Sheet  处理器时弹层  data-state 早已翻成 closed —— at"Current"检test弹层是否打开
+// 天然不可靠(实test已验证).
 //
-// 正确做法:Radix 的 pointerdown 监听在冒泡阶段;我们在 capture 阶段(早于它)先把
-// "此刻有没有弹层开着"记录下来,onInteractOutside 再读这个记录值来决定是否放行关闭。
+// 正确做法:Radix   pointerdown 监听at冒泡阶段;我们at capture 阶段(早at它)先把
+// "Is any modal currently open?"Record下来,onInteractOutside 再读这Record值来决定是否AllowClose.
 function isRadixOverlayOpenNow(): boolean {
   if (typeof document === "undefined") return false;
   return !!document.querySelector(
@@ -35,26 +35,26 @@ if (typeof document !== "undefined") {
     () => {
       overlayOpenAtLastPointerDown = isRadixOverlayOpenNow();
     },
-    true, // capture:抢在 Radix 冒泡阶段的 pointerdown 处理器之前记录
+    true, // capture:抢at Radix 冒泡阶段  pointerdown 处理器之beforeRecord
   );
 }
 
-// radixOverlayWasOpenAtPointerDown 返回"最近一次 pointerdown 发生时是否有 Radix 弹层
-// 开着"。抽屉/对话框据此:开着弹层时点遮罩 → 只收弹层、不关自身。
+// radixOverlayWasOpenAtPointerDown Response"Recent一times pointerdown send生时是否有 Radix 弹层
+// 开着".抽屉/Chat框据此:开着弹层时点遮罩 → 只收弹层, 不About自身.
 export function radixOverlayWasOpenAtPointerDown(): boolean {
   return overlayOpenAtLastPointerDown;
 }
 
-// copyText 把文本写入剪贴板,返回是否成功。
-// 背景:navigator.clipboard 仅在安全上下文(HTTPS / localhost)可用;通过 IP + HTTP
-// 访问时它为 undefined,此时降级到 execCommand("copy")。
+// copyText 把文本写In剪贴板,Response是否Success.
+// 背景:navigator.clipboard 仅at安全context(HTTPS / localhost)可用;通过 IP + HTTP
+// 访问时它as undefined,此时Downgrade到 execCommand("copy").
 export async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard && window.isSecureContext) {
     try {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // 继续走降级方案
+      // Continue走Downgrade方案
     }
   }
   try {

@@ -67,14 +67,14 @@ import { FINDING_STATUSES } from "@/lib/status";
 
 const FINDING_LIST_PREFERENCE_KEY = "artex_finding_list_preferences";
 
-// 列表视图:flat = 跨任务平铺大表(默认);grouped = 按任务分组折叠;
-// asset = 左侧资产树 + 右侧该子树下的发现。
+// List视图:flat = 跨Tasks平铺大表(Default);grouped = Group by taskCollapse;
+// asset = 左侧Asset树 + 右侧该子树下 Discover.
 type FindingView = "flat" | "grouped" | "asset";
 
 const FINDING_VIEWS: FindingView[] = ["flat", "grouped", "asset"];
 
-// 资产树的一次性快照。与另外两个视图不同,资产视图不轮询:进入视图、改筛选、
-// 或本页改动了发现之后才重新查询。
+// Asset树 一times性快照.Withadditionally外两视图不同,Asset视图不Round-robin:进In视图, 改筛选, 
+// Or本page改动了Discover之after才重new查询.
 interface AssetTreeState {
   nodes: FindingAssetNode[];
   findingTotal: number;
@@ -93,7 +93,7 @@ const EMPTY_ASSET_TREE: AssetTreeState = {
   loading: false,
 };
 
-// 分组视图里每个已展开任务组自带一份分页状态,彼此独立。
+// 分组视图里Every已ExpandTasks组自带一份分pageStatus,彼此独立.
 interface GroupFindingsState {
   items: Finding[];
   total: number;
@@ -103,7 +103,7 @@ interface GroupFindingsState {
   loading: boolean;
 }
 
-// 平铺视图的页码单独放 state(而非塞进快照),筛选一变就能连带重置并触发重新加载。
+// 平铺视图 page码单独放 state(而非塞进快照),筛选一变就能连带重置并TriggerReload.
 interface FlatFindingsState {
   items: Finding[];
   total: number;
@@ -129,8 +129,8 @@ const EMPTY_STATS: FindingStats = {
   vulnclass_counts: [],
 };
 
-// vulnclassOptions 列出类型筛选的合法取值:有类型分布(规范桶)时用桶名,
-// 否则回退原始写法清单(旧 mock/旧档兼容)。选中项校验与下拉选项共用。
+// vulnclassOptions 列OutType筛选 合法fetch值:有Typedistribution(规范桶)时用桶名,
+// 否则回退原始写法清单(旧 mock/旧档兼容).Selected项校验With下拉选项Total用.
 function vulnclassOptions(stats: FindingStats): string[] {
   if (stats.vulnclass_counts?.length) {
     return stats.vulnclass_counts.map((bucket) => bucket.vulnclass);
@@ -176,7 +176,7 @@ export default function FindingsPage() {
   const activeFilterFingerprint = React.useRef(filterFingerprint);
   activeFilterFingerprint.current = filterFingerprint;
 
-  // 一个轻量请求覆盖所有行/视图，避免逐行拉取完整复测历史；等待上一轮完成再轮询。
+  // a轻量Request覆盖allline/视图, 避免逐line拉fetchfullRe-Scan历史；etc.待上一roundComplete再Round-robin.
   React.useEffect(() => {
     let disposed = false;
     let failed = false;
@@ -189,7 +189,7 @@ export default function FindingsPage() {
         setActiveRetests(Object.fromEntries(rows.map((item) => [item.finding_id, item])));
         failed = false;
       } catch (error) {
-        if (!disposed && !failed) toast.error(`加载复测状态失败：${(error as Error).message}`);
+        if (!disposed && !failed) toast.error(`Failed to load retest status: ${(error as Error).message}`);
         failed = true;
       } finally {
         if (!disposed) timer = setTimeout(() => void refreshRetests(), 3000);
@@ -244,7 +244,7 @@ export default function FindingsPage() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  // setFindings 同时改写两个视图缓存里的同一条发现,切换视图不会看到过期状态。
+  // setFindings 同时改写两视图Buffer存里 同一Discover,切换视图Won't看到过期Status.
   const setFindings = React.useCallback((update: (current: Finding[]) => Finding[]) => {
     setFlat((current) => ({ ...current, items: update(current.items) }));
     setGroupFindings((current) => {
@@ -256,9 +256,9 @@ export default function FindingsPage() {
     });
   }, []);
 
-  // 勾选导出:按 finding_id(独立表 id)记选中项,跨页保留。
+  // CheckExport:按 finding_id(独立表 id)记Selected项,跨page保留.
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
-  // 导出弹窗状态:范围(当前筛选/全部/选中) × 格式(md 单文件/md 分文件 zip/csv/json)。
+  // Export弹窗Status:范围(Active筛选/All/Selected) × Format(md 单File/md 分File zip/csv/json).
   const [exportOpen, setExportOpen] = React.useState(false);
   const [exportScope, setExportScope] = React.useState<"filtered" | "all" | "selected">("filtered");
   const [exportFormat, setExportFormat] = React.useState<"md-single" | "md-zip" | "csv" | "json">("md-single");
@@ -284,7 +284,7 @@ export default function FindingsPage() {
     });
   }, []);
 
-  // 打开导出弹窗时,若有勾选项则默认范围切到「选中」,否则「当前筛选」。
+  // 打开Export弹窗时,若有Check项则Default范围切到'Selected',否则'Active筛选'.
   function openExport() {
     setExportScope(selectedIds.size > 0 ? "selected" : "filtered");
     setExportOpen(true);
@@ -300,9 +300,9 @@ export default function FindingsPage() {
         ids: [...selectedIds],
       });
       setExportOpen(false);
-      toast.success("已开始下载导出文件");
+      toast.success("Export file download started");
     } catch (e) {
-      toast.error(`导出失败：${(e as Error).message}`);
+      toast.error(`Export failed: ${(e as Error).message}`);
     } finally {
       setExporting(false);
     }
@@ -323,10 +323,10 @@ export default function FindingsPage() {
   visibleGroupKeysRef.current = new Set(groups.map(findingGroupKey));
   statsRef.current = stats;
 
-  // 类型筛选可能是「规范桶」(服务端把别名折叠后的桶名,stats.vulnclass_counts
-  // 的 vulnclass 字段)而非某个原始写法。发请求前把选中的桶展开成桶内原始写法
-  // 清单(逗号串,后端 IN 匹配);桶无 values(旧 mock/旧档)或未命中时回退原值
-  // 精确匹配。读 statsRef 镜像,不必把 stats 加进各加载回调的依赖。
+  // Type筛选可能是'规范桶'(Services端把别名Collapseafter 桶名,stats.vulnclass_counts
+  //   vulnclass char段)而非某原始写法.sendRequestbefore把Selected 桶Expand成桶内原始写法
+  // 清单(逗号串,after端 IN 匹配);桶None values(旧 mock/旧档)Ornot命medium时回退原值
+  // Exact Match.读 statsRef 镜像,不必把 stats 加进各Load回调 依赖.
   const vulnclassFilterValue = React.useCallback(
     (selected: string): string => {
       if (selected === "all") return selected;
@@ -341,10 +341,10 @@ export default function FindingsPage() {
   );
   const vulnclassParam = vulnclassFilterValue(vulnclass);
 
-  // 资产视图右侧列表 = 平铺列表 + 选中子树的筛选,所以两个视图共用一份列表状态。
+  // Asset视图右侧List = 平铺List + Selected子树 筛选,所with两视图Total用一份ListStatus.
   const activeAssetScope = view === "asset" ? assetScope : null;
 
-  // loadFlat 拉取平铺视图的当前页;task 筛选交给后端,与分组视图共用同一批筛选条件。
+  // loadFlat 拉fetch平铺视图 Activepage;task 筛选交给after端,With分组视图Total用同一批筛选件.
   const loadFlat = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
     if (activeFilterFingerprint.current !== requestFilter) return;
@@ -371,8 +371,8 @@ export default function FindingsPage() {
     }
   }, [activeAssetScope, filterFingerprint, flatPage, flatPageSize, severity, status, vulnclassParam, task, query, sort]);
 
-  // loadAssetTree 取整棵资产树。树不随选中节点变化(否则选一下就塌成一条链),
-  // 所以这里不带 assetScope。
+  // loadAssetTree fetch整棵Asset树.树不随Selectednode变化(否则选一下就塌成一链),
+  // 所with这里不带 assetScope.
   const loadAssetTree = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
     if (activeFilterFingerprint.current !== requestFilter) return;
@@ -392,7 +392,7 @@ export default function FindingsPage() {
     } catch (e) {
       if (request !== assetTreeRequest.current || activeFilterFingerprint.current !== requestFilter) return;
       setAssetTree((current) => ({ ...current, loading: false }));
-      toast.error(`资产树加载失败：${(e as Error).message}`);
+      toast.error(`Asset tree load failed: ${(e as Error).message}`);
     }
   }, [filterFingerprint, severity, status, vulnclassParam, task, query, sort]);
 
@@ -503,17 +503,17 @@ export default function FindingsPage() {
     [expandedGroups, groupFindings, loadGroup],
   );
 
-  // 行内改动后刷新当前视图:平铺视图重拉当前页,分组视图刷组头 + 该发现所在的组。
+  // line内改动afterRefreshActive视图:平铺视图重拉Activepage,分组视图刷组头 + 该Discover所at 组.
   const refreshAfterMutation = React.useCallback(
     (finding: Finding, removed = false) => {
       if (view === "asset") {
-        // 资产视图不轮询,所以改完要顺带把树的计数也重新算一次。
+        // Asset视图不Round-robin,所with改完to顺带把树 计count也重new算一times.
         void loadFlat();
         void loadAssetTree();
         return;
       }
       if (view === "flat") {
-        // 删空最后一页时,页码由越界修正 effect 回退并连带重新加载。
+        // 删空最after一page时,page码由越界修正 effect 回退并连带Reload.
         void loadFlat();
         return;
       }
@@ -538,31 +538,31 @@ export default function FindingsPage() {
     setGroupFindings({});
     setFlatPage(1);
     setFlat(EMPTY_FLAT_STATE);
-    // 筛选变了树也会变,原先选中的节点可能已经不在树里,退回「全部资产」。
+    // 筛选变了树也会变,原先Selected node可能已via不at树里,退回'All Assets'.
     setAssetScope(null);
     setAssetTree(EMPTY_ASSET_TREE);
   }, [filterFingerprint]);
 
-  // 换资产节点等于换了一份结果集,回到第一页。
+  // 换AssetnodeEquals换了一份结果集,回到#一page.
   React.useEffect(() => {
     void assetScope;
     setFlatPage(1);
   }, [assetScope]);
 
-  // 资产树只在进入视图 / 筛选变化时查一次(以及本页改动发现后由
-  // refreshAfterMutation 主动重拉),不做轮询。
+  // Asset树只at进In视图 / 筛选变化时查一times(with及本page改动Discoverafter由
+  // refreshAfterMutation 主动重拉),不做Round-robin.
   React.useEffect(() => {
     if (!preferencesHydrated || view !== "asset") return;
-    void activeRetestFingerprint; // 复测结束可能改变状态筛选下的资产计数。
+    void activeRetestFingerprint; // Re-Scan结束可能改变Status筛选下 Asset计count.
     void loadAssetTree();
   }, [activeRetestFingerprint, loadAssetTree, preferencesHydrated, view]);
 
-  // 只轮询当前视图:平铺视图刷当前页,分组视图刷组头与每个已展开的组(其分页彼此独立)。
-  // 资产视图只查一次(见下面的 return),它的左树是导航结构,没必要每 5 秒重算。
-  // 等偏好水合后再发首个请求,否则会先按默认视图/筛选白拉一次。
+  // 只Round-robinActive视图:平铺视图刷Activepage,分组视图刷组头WithEvery已Expand 组(其分page彼此独立).
+  // Asset视图只查一times(see下面  return),它 左树是导航结构,没必toEvery 5 Second重算.
+  // etc.偏好水合after再send首Request,否则会先按Default视图/筛选白拉一times.
   React.useEffect(() => {
     if (!preferencesHydrated) return;
-    void activeRetestFingerprint; // 包括不定时轮询的资产视图，也在复测结束后刷新处置状态。
+    void activeRetestFingerprint; // 包括不scheduledRound-robin Asset视图AlsoatRe-Scan结束afterRefresh处置Status.
     const refresh = () => {
       if (view === "flat" || view === "asset") {
         if (!flatStateRef.current.loading) void loadFlat();
@@ -619,9 +619,9 @@ export default function FindingsPage() {
 
   React.useEffect(() => {
     if (!statsLoaded) return;
-    // 选中项校验:类型下拉的选项现在是「规范桶」(vulnclass_counts),旧数据/旧
-    // mock 无分布时回退原始清单(vulnclasses)。两份清单任一含选中值即有效——
-    // 既有 vulnclasses 依赖由此保持兼容,不回归。
+    // Selected项校验:Type下拉 选项现at是'规范桶'(vulnclass_counts),旧data/旧
+    // mock Nonedistribution时回退原始清单(vulnclasses).两份清单任一includesSelected值即有效——
+    // 既有 vulnclasses 依赖由此保持兼容,不回归.
     if (vulnclass !== "all" && !vulnclassOptions(stats).some((option) => option === vulnclass)) {
       setVulnclass("all");
     }
@@ -642,7 +642,7 @@ export default function FindingsPage() {
       setFindings((cur) => cur.map((x) => (isSameFinding(x, f) ? { ...x, status: next } : x)));
       try {
         await api.setFindingStatus(f.finding_id, next);
-        toast.success(`已标记为「${statusMeta("finding", next).label}」`);
+        toast.success(`Marked as "${statusMeta("finding", next).label}"`);
         // refresh stat cards (pending count) and drop the row if it no longer matches the status filter
         api
           .findingStats()
@@ -658,22 +658,22 @@ export default function FindingsPage() {
         refreshAfterMutation(f);
       } catch (e) {
         setFindings((cur) => cur.map((x) => (isSameFinding(x, f) ? { ...x, status: prev } : x)));
-        toast.error(`更新失败：${(e as Error).message}`);
+        toast.error(`Update failed: ${(e as Error).message}`);
       }
     },
     [refreshAfterMutation, setFindings, status],
   );
 
-  // 行内展开的详细报告缓存按全局稳定行键存。report 是大段 Markdown,列表查询不带它,
-  // 故展开时才按 finding_id 单独拉取一次;done 且文本为空 = 该漏洞暂无报告。
+  // line内Expand Detailed ReportBuffer存按全局稳定line键存.report 是大段 Markdown,List查询不带它,
+  // 故Expand时才按 finding_id 单独拉fetch一times;done 且文本as空 = 该VulnerabilityNo report yet.
   const [reports, setReports] = React.useState<Record<string, FindingReport>>({});
 
-  // 行内可编辑缓冲:当前展开行的名称/类别/严重等级,展开时用该行数据初始化,收起清空。
-  // 单行展开,故一份缓冲即可。
+  // line内可EditBuffer冲:ActiveExpandline Name/Category/Severity Level,Expand时用该linedata初始化,收起Clear.
+  // 单lineExpand,故一份Buffer冲即可.
   const [edit, setEdit] = React.useState<FindingEdit | null>(null);
   const [saving, setSaving] = React.useState(false);
 
-  // toggle 展开/收起一行;新展开时初始化编辑缓冲,并(尚未取过时)按 finding_id 拉一次报告缓存。
+  // toggle Expand/收起一line;newExpand时初始化EditBuffer冲,并(尚notfetch过时)按 finding_id 拉一timesReportBuffer存.
   const toggleRow = React.useCallback(
     (f: Finding) => {
       const key = findingRowKey(f);
@@ -695,7 +695,7 @@ export default function FindingsPage() {
     [expanded, reports],
   );
 
-  // saveEdit 保存当前展开行的名称/类别/严重等级,回写本地列表并刷新统计(类别下拉/严重计数可能变)。
+  // saveEdit SaveActiveExpandline Name/Category/Severity Level,回写本地List并Refreshstats(Category下拉/Critical计count可能变).
   const saveEdit = React.useCallback(
     async (f: Finding) => {
       if (!f.finding_id || !edit) return;
@@ -713,7 +713,7 @@ export default function FindingsPage() {
               : x,
           ),
         );
-        toast.success("已保存");
+        toast.success("Saved");
         api
           .findingStats()
           .then(setStats)
@@ -722,7 +722,7 @@ export default function FindingsPage() {
           });
         refreshAfterMutation(f);
       } catch (e) {
-        toast.error(`保存失败：${(e as Error).message}`);
+        toast.error(`Save failed: ${(e as Error).message}`);
       } finally {
         setSaving(false);
       }
@@ -730,7 +730,7 @@ export default function FindingsPage() {
     [edit, refreshAfterMutation, setFindings],
   );
 
-  // deleteFinding 删除一个漏洞(需二次确认):删成功后从列表移除、收起行、刷新统计。
+  // deleteFinding DeleteaVulnerability(需二timesConfirm):删Successafter从ListRemove, 收起line, Refreshstats.
   const deleteFinding = React.useCallback(
     async (f: Finding) => {
       if (!f.finding_id) return;
@@ -746,7 +746,7 @@ export default function FindingsPage() {
         setFlat((cur) => ({ ...cur, total: Math.max(0, cur.total - 1) }));
         const rowKey = findingRowKey(f);
         setExpanded((cur) => (cur === rowKey ? null : cur));
-        toast.success("已删除漏洞");
+        toast.success("Vulnerability deleted");
         api
           .findingStats()
           .then(setStats)
@@ -755,7 +755,7 @@ export default function FindingsPage() {
           });
         refreshAfterMutation(f, true);
       } catch (e) {
-        toast.error(`删除失败：${(e as Error).message}`);
+        toast.error(`Delete failed: ${(e as Error).message}`);
       }
     },
     [refreshAfterMutation, setFindings],
@@ -773,30 +773,30 @@ export default function FindingsPage() {
       const result = await api.deepenFinding(deepenFinding.finding_id, deepenDescription.trim());
       toast.success(
         result.queued
-          ? `深入意图 #${result.intent_id} 已进入任务队列`
-          : `已创建高优先级 Worker 意图 #${result.intent_id}`,
+          ? `Deep Intent #${result.intent_id} queued for execution`
+          : `High-priority Worker intent created #${result.intent_id}`,
       );
       refreshAfterMutation(deepenFinding);
       setDeepenFinding(null);
       setDeepenDescription("");
     } catch (error) {
-      toast.error(`提交失败：${(error as Error).message}`);
+      toast.error(`Submission failed: ${(error as Error).message}`);
     } finally {
       setDeepening(false);
     }
   }
 
   const statCards = [
-    { label: "发现总数", value: stats.total, icon: BugIcon },
-    { label: "待处理", value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
-    { label: "严重", value: stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
-    { label: "高危", value: stats.high, tone: "text-red-500", icon: TriangleAlertIcon },
-    { label: "中危", value: stats.medium, tone: "text-amber-500", icon: TriangleAlertIcon },
-    { label: "低危", value: stats.low, tone: "text-slate-500", icon: InfoIcon },
+    { label: "Total Discoveries", value: stats.total, icon: BugIcon },
+    { label: "Pending Process", value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
+    { label: "Critical", value: stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
+    { label: "Critical", value: stats.high, tone: "text-red-500", icon: TriangleAlertIcon },
+    { label: "Medium", value: stats.medium, tone: "text-amber-500", icon: TriangleAlertIcon },
+    { label: "Low Risk", value: stats.low, tone: "text-slate-500", icon: InfoIcon },
   ];
 
-  // 导出弹窗里「当前筛选」的条数:两个视图的筛选一致,只是统计口径来源不同。
-  // 平铺与资产视图共用 flat 列表状态,分组视图的口径来自组接口的 finding_total。
+  // Export弹窗里'Active筛选' count:两视图 筛选一致,只是stats口径Source不同.
+  // 平铺WithAsset视图Total用 flat ListStatus,分组视图 口径来自组API  finding_total.
   const filteredTotal = view === "grouped" ? total : flat.total;
   const assetPath = React.useMemo(
     () => (view === "asset" ? assetPathOf(assetTree.nodes, assetScope) : []),
@@ -821,7 +821,7 @@ export default function FindingsPage() {
     onDelete: deleteFinding,
   };
 
-  // 平铺视图与资产视图右侧是同一张表 + 同一份分页,只是筛选条件不同。
+  // 平铺视图WithAsset视图右侧是同一张表 + 同一份分page,只是筛选件不同.
   const flatListCard = (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">
@@ -831,7 +831,7 @@ export default function FindingsPage() {
           </div>
         ) : (
           <>
-            <FindingsTable items={flat.items} selectAllLabel="选择当前页全部" {...rowProps} />
+            <FindingsTable items={flat.items} selectAllLabel="Select all on current page" {...rowProps} />
             <TablePagination
               page={flatPage}
               pageSize={flatPageSize}
@@ -853,14 +853,14 @@ export default function FindingsPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">发现</h1>
-          <p className="text-muted-foreground text-sm">跨任务漏洞汇总</p>
+          <h1 className="text-xl font-semibold tracking-tight">Discover</h1>
+          <p className="text-muted-foreground text-sm">Cross-task vulnerability summary</p>
         </div>
         <Tabs value={view} onValueChange={(v) => setView(v as FindingView)}>
           <TabsList>
-            <TabsTrigger value="flat">全部发现</TabsTrigger>
-            <TabsTrigger value="grouped">按任务分组</TabsTrigger>
-            <TabsTrigger value="asset">按资产</TabsTrigger>
+            <TabsTrigger value="flat">All Discovered</TabsTrigger>
+            <TabsTrigger value="grouped">Group by task</TabsTrigger>
+            <TabsTrigger value="asset">By Asset</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
@@ -888,8 +888,8 @@ export default function FindingsPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="检索漏洞内容"
-              aria-label="检索漏洞内容"
+              placeholder="Search vulnerability content"
+              aria-label="Search vulnerability content"
             />
             <InputGroupAddon>
               <SearchIcon aria-hidden="true" />
@@ -906,14 +906,14 @@ export default function FindingsPage() {
           >
             {(
               [
-                ["all", "全部"],
-                ["critical", "严重"],
-                ["high", "高危"],
-                ["medium", "中危"],
-                ["low", "低危"],
+                ["all", "All"],
+                ["critical", "Critical"],
+                ["high", "Critical"],
+                ["medium", "Medium"],
+                ["low", "Low Risk"],
               ] as const
             ).map(([val, label]) => (
-              <ToggleGroupItem key={val} value={val} aria-label={`按${label}等级筛选`}>
+              <ToggleGroupItem key={val} value={val} aria-label={`Filter by ${label} severity`}>
                 {label}
               </ToggleGroupItem>
             ))}
@@ -921,10 +921,10 @@ export default function FindingsPage() {
 
           <Select value={status} onValueChange={(v) => setStatus(v as "all" | FindingStatus)}>
             <SelectTrigger size="sm" className="w-32">
-              <SelectValue placeholder="状态" />
+              <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部状态</SelectItem>
+              <SelectItem value="all">All Statuses</SelectItem>
               {FINDING_STATUSES.map((st) => (
                 <SelectItem key={st} value={st}>
                   {statusMeta("finding", st).label}
@@ -935,10 +935,10 @@ export default function FindingsPage() {
 
           <Select value={vulnclass} onValueChange={setVulnclass}>
             <SelectTrigger size="sm" className="w-40">
-              <SelectValue placeholder="漏洞类型" />
+              <SelectValue placeholder="Vulnerability Type" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部类型</SelectItem>
+              <SelectItem value="all">All Types</SelectItem>
               {stats.vulnclass_counts?.length ? (
                 stats.vulnclass_counts.map((bucket) => (
                   <SelectItem key={bucket.vulnclass} value={bucket.vulnclass}>
@@ -949,7 +949,7 @@ export default function FindingsPage() {
                       <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
                         <BugIcon className="size-3.5" aria-hidden="true" />
                         {bucket.count}
-                        {bucket.confirmed > 0 && <span title="已确认">已确认 {bucket.confirmed}</span>}
+                        {bucket.confirmed > 0 && <span title="Confirmed">Confirmed {bucket.confirmed}</span>}
                       </span>
                     </span>
                   </SelectItem>
@@ -966,14 +966,14 @@ export default function FindingsPage() {
 
           <Select value={task} onValueChange={setTask}>
             <SelectTrigger size="sm" className="w-48">
-              <SelectValue placeholder="任务" />
+              <SelectValue placeholder="Tasks" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部任务</SelectItem>
-              <SelectItem value={UNASSIGNED_TASK}>未关联 / 任务已删除</SelectItem>
+              <SelectItem value="all">All Tasks</SelectItem>
+              <SelectItem value={UNASSIGNED_TASK}>Unlinked / Task deleted</SelectItem>
               {(stats.tasks ?? []).map((t) => {
                 const id = String(t.id);
-                const label = t.name || t.description || `任务 #${id}（已删除）`;
+                const label = t.name || t.description || `Task #${id} (deleted)`;
                 return (
                   <SelectItem key={id} value={id}>
                     <span className="flex w-full items-center gap-2">
@@ -996,17 +996,17 @@ export default function FindingsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="severity">按严重度</SelectItem>
-              <SelectItem value="time">按时间</SelectItem>
+              <SelectItem value="severity">By Severity</SelectItem>
+              <SelectItem value="time">By Time</SelectItem>
             </SelectContent>
           </Select>
 
           <div className="ml-auto flex items-center gap-3">
             {selectedIds.size > 0 && (
-              <span className="text-xs text-muted-foreground tabular-nums">已选 {selectedIds.size} 条</span>
+              <span className="text-xs text-muted-foreground tabular-nums">Selected {selectedIds.size} </span>
             )}
             <Button size="sm" variant="outline" onClick={openExport}>
-              <DownloadIcon /> 导出
+              <DownloadIcon /> Export
             </Button>
           </div>
         </div>
@@ -1042,7 +1042,7 @@ export default function FindingsPage() {
                   className={cn("hover:text-foreground", assetScope === null && "font-medium text-foreground")}
                   onClick={() => setAssetScope(null)}
                 >
-                  全部资产
+                  All Assets
                 </button>
                 {assetPath.map((node) => (
                   <React.Fragment key={node.key}>
@@ -1060,7 +1060,7 @@ export default function FindingsPage() {
                     </button>
                   </React.Fragment>
                 ))}
-                <span className="ml-auto shrink-0 text-xs tabular-nums">共 {flat.total} 条</span>
+                <span className="ml-auto shrink-0 text-xs tabular-nums">Total {flat.total} </span>
               </div>
               {flatListCard}
             </div>
@@ -1099,13 +1099,13 @@ export default function FindingsPage() {
                         <div className="flex min-w-0 flex-col gap-1">
                           <CardTitle className="truncate text-sm">
                             {group.task_id === null
-                              ? "未关联 / 任务已删除"
+                              ? "Unlinked / Task deleted"
                               : group.task_name
-                                ? `${group.task_name}（任务 #${group.task_id}）`
-                                : `任务 #${group.task_id}`}
+                                ? `${group.task_name} (Task #${group.task_id})`
+                                : `Task #${group.task_id}`}
                           </CardTitle>
                           <CardDescription className="truncate" title={group.task_description}>
-                            {group.task_description || "来源任务不可用"}
+                            {group.task_description || "Source task unavailable"}
                           </CardDescription>
                         </div>
                       </button>
@@ -1128,7 +1128,7 @@ export default function FindingsPage() {
                           <Button size="icon-sm" variant="ghost" asChild>
                             <Link
                               href={`/function/tasks/detail?id=${group.task_id}`}
-                              aria-label={`查看任务 #${group.task_id}`}
+                              aria-label={`View task #${group.task_id}`}
                             >
                               <ArrowUpRightIcon />
                             </Link>
@@ -1145,7 +1145,7 @@ export default function FindingsPage() {
                         </div>
                       ) : (
                         <>
-                          <FindingsTable items={state.items} selectAllLabel="选择本组当前页全部" {...rowProps} />
+                          <FindingsTable items={state.items} selectAllLabel="Select All on Current Page of This Group" {...rowProps} />
                           <TablePagination
                             page={state.page}
                             pageSize={state.pageSize}
@@ -1162,7 +1162,7 @@ export default function FindingsPage() {
             })}
             {groups.length === 0 && (
               <Card>
-                <CardContent className="py-12 text-center text-sm text-muted-foreground">没有匹配的发现。</CardContent>
+                <CardContent className="py-12 text-center text-sm text-muted-foreground">No matching findings.</CardContent>
               </Card>
             )}
             <TablePagination
@@ -1211,25 +1211,25 @@ export default function FindingsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>深入利用漏洞</DialogTitle>
+            <DialogTitle>Deep exploit vulnerabilities</DialogTitle>
             <DialogDescription className="break-words">
-              将在原任务 #{deepenFinding?.task_id} 中创建优先级 10 的 Worker 意图，基于当前漏洞开展二次验证：
+              will remain in the original task #{deepenFinding?.task_id} create a priority-10 Worker Intent to perform secondary verification based on the current vulnerability: 
               {deepenFinding?.name || deepenFinding?.vulnclass || deepenFinding?.summary}
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="finding-deepen-description">利用描述</FieldLabel>
+              <FieldLabel htmlFor="finding-deepen-description">Exploit Description</FieldLabel>
               <Textarea
                 id="finding-deepen-description"
                 value={deepenDescription}
                 onChange={(event) => setDeepenDescription(event.target.value)}
                 maxLength={4000}
-                placeholder="描述需要验证的利用路径、边界条件、目标或期望证据"
+                placeholder="Describe the exploit path, edge cases, targets, or expected evidence to validate."
                 disabled={deepening}
               />
               <FieldDescription className="flex justify-between gap-3">
-                <span>新意图会继承该漏洞的资产锚点。</span>
+                <span>New intents will inherit the asset anchor of this vulnerability.</span>
                 <span className="shrink-0 tabular-nums">{deepenDescription.length} / 4000</span>
               </FieldDescription>
             </Field>
@@ -1243,11 +1243,11 @@ export default function FindingsPage() {
               }}
               disabled={deepening}
             >
-              取消
+              Cancel
             </Button>
             <Button onClick={submitDeepen} disabled={deepening || !deepenDescription.trim()}>
               {deepening && <Spinner data-icon="inline-start" />}
-              创建深入意图
+              Createa deep-dive intent
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1256,45 +1256,45 @@ export default function FindingsPage() {
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>导出发现</DialogTitle>
-            <DialogDescription>选择导出范围与格式,生成后浏览器会自动下载。</DialogDescription>
+            <DialogTitle>Export Findings</DialogTitle>
+            <DialogDescription>Select export scope and format; browser auto-downloads after generation.</DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-5 py-1">
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">导出范围</span>
+              <span className="text-xs text-muted-foreground">Export Scope</span>
               <RadioGroup value={exportScope} onValueChange={(v) => setExportScope(v as typeof exportScope)}>
                 <label htmlFor="export-scope-filtered" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-scope-filtered" value="filtered" /> 导出当前筛选结果（共 {filteredTotal}{" "}
-                  条）
+                  <RadioGroupItem id="export-scope-filtered" value="filtered" /> ExportActiveFilter Results (Total {filteredTotal}{" "}
+                  )
                 </label>
                 <label htmlFor="export-scope-all" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-scope-all" value="all" /> 导出全部
+                  <RadioGroupItem id="export-scope-all" value="all" /> ExportAll
                 </label>
                 <label
                   htmlFor="export-scope-selected"
                   className={cn("flex items-center gap-2 text-sm", selectedIds.size === 0 && "text-muted-foreground")}
                 >
                   <RadioGroupItem id="export-scope-selected" value="selected" disabled={selectedIds.size === 0} />
-                  导出勾选的 {selectedIds.size} 条
+                  ExportCheck  {selectedIds.size} 
                 </label>
               </RadioGroup>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">导出格式</span>
+              <span className="text-xs text-muted-foreground">Export Format</span>
               <RadioGroup value={exportFormat} onValueChange={(v) => setExportFormat(v as typeof exportFormat)}>
                 <label htmlFor="export-format-md-single" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-md-single" value="md-single" /> Markdown 汇总报告（单个 .md 文件）
+                  <RadioGroupItem id="export-format-md-single" value="md-single" /> Markdown SummaryReport (a single .md file)
                 </label>
                 <label htmlFor="export-format-md-zip" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-md-zip" value="md-zip" /> Markdown 分文件（一漏洞一 .md,打包 .zip）
+                  <RadioGroupItem id="export-format-md-zip" value="md-zip" /> Markdown split into files (one .md per vulnerability, packed as .zip)
                 </label>
                 <label htmlFor="export-format-csv" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-csv" value="csv" /> CSV 表格（.csv）
+                  <RadioGroupItem id="export-format-csv" value="csv" /> CSV table (.csv)
                 </label>
                 <label htmlFor="export-format-json" className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem id="export-format-json" value="json" /> JSON（.json）
+                  <RadioGroupItem id="export-format-json" value="json" /> JSON (.json)
                 </label>
               </RadioGroup>
             </div>
@@ -1302,10 +1302,10 @@ export default function FindingsPage() {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setExportOpen(false)} disabled={exporting}>
-              取消
+              Cancel
             </Button>
             <Button onClick={doExport} disabled={exporting || (exportScope === "selected" && selectedIds.size === 0)}>
-              <DownloadIcon /> {exporting ? "导出中…" : "导出"}
+              <DownloadIcon /> {exporting ? "Exporting…" : "Export"}
             </Button>
           </DialogFooter>
         </DialogContent>

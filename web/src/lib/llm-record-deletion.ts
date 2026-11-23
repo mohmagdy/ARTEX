@@ -11,7 +11,7 @@ export async function deleteTaskRecords(
     await remove();
     onSuccess();
   } catch (err) {
-    onError(err instanceof Error ? err.message : "删除失败，请重试");
+    onError(err instanceof Error ? err.message : "Delete failed, please try again");
   } finally {
     setBusy(false);
   }

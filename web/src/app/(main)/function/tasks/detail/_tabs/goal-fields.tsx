@@ -27,10 +27,10 @@ export function GoalFields({
   return (
     <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_10rem_12rem]">
       <div className="min-w-0 space-y-2 sm:col-span-2 xl:col-span-1">
-        <Label htmlFor={`${id}-text`}>目标描述</Label>
+        <Label htmlFor={`${id}-text`}>Target Description</Label>
         <Input
           id={`${id}-text`}
-          placeholder="例如：确认管理后台的越权访问"
+          placeholder="Example: verify unauthorized access in admin panel"
           value={text}
           onChange={(e) => onText(e.target.value)}
           disabled={disabled}
@@ -40,11 +40,11 @@ export function GoalFields({
       </div>
       <div className="min-w-0 space-y-2">
         <Label htmlFor={`${id}-vuln`}>
-          漏洞类 <span className="font-normal text-muted-foreground">可选</span>
+          Vulnerabilitytype <span className="font-normal text-muted-foreground">Optional</span>
         </Label>
         <Input
           id={`${id}-vuln`}
-          placeholder="例如：idor"
+          placeholder="Example: idor"
           value={vuln}
           onChange={(e) => onVuln(e.target.value)}
           disabled={disabled}
@@ -52,7 +52,7 @@ export function GoalFields({
       </div>
       <div className="min-w-0 space-y-2">
         <Label htmlFor={`${id}-coverage`}>
-          最低覆盖率（%）<span className="font-normal text-muted-foreground">可选</span>
+          minimum coverage (%)<span className="font-normal text-muted-foreground">Optional</span>
         </Label>
         <Input
           id={`${id}-coverage`}
@@ -60,7 +60,7 @@ export function GoalFields({
           min={0}
           max={100}
           step="any"
-          placeholder="0–100，留空不设门槛"
+          placeholder="0–100, leave blank for no threshold"
           aria-describedby={`${id}-help`}
           value={coverage}
           onChange={(e) => onCoverage(e.target.value)}
@@ -68,7 +68,7 @@ export function GoalFields({
         />
       </div>
       <p id={`${id}-help`} className="text-xs leading-relaxed text-muted-foreground sm:col-span-2 xl:col-span-3">
-        覆盖率按已测试资产计算；达到阈值后，仍需有效证据才能验收目标。留空可移除此门槛。
+        coverage is calculated based on tested assets；Once the threshold is reached, valid evidence is still required to accept the target. Leave blank to remove this gate.
       </p>
     </div>
   );

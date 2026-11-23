@@ -69,9 +69,9 @@ function getAvailableItems(items: SearchItem[]) {
 
 const recommendations = getAvailableItems(searchItems);
 const settingItems: SearchItem[] = [
-  { id: "vision", group: "常用设置", label: "视觉模型 · 图片识别", url: "/system/llm?tab=vision", icon: Brain },
-  { id: "retry", group: "常用设置", label: "模型重试与退避", url: "/system/llm?tab=retry", icon: Brain },
-  { id: "judge", group: "常用设置", label: "模型审批 · 审计改参", url: "/system/intercept?tab=judge", icon: ShieldAlert },
+  { id: "vision", group: "Common settings", label: "Visual Model · Image Recognition", url: "/system/llm?tab=vision", icon: Brain },
+  { id: "retry", group: "Common settings", label: "Model retry with backoff", url: "/system/llm?tab=retry", icon: Brain },
+  { id: "judge", group: "Common settings", label: "Model approval · Audit parameter changes", url: "/system/intercept?tab=judge", icon: ShieldAlert },
 ];
 
 function groupBy(items: SearchItem[]) {
@@ -145,16 +145,16 @@ export function SearchDialog() {
         className="px-0! font-normal text-muted-foreground hover:no-underline"
       >
         <Search data-icon="inline-start" />
-        搜索页面
+        search page
         <kbd className="inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-medium text-[10px]">
           {shortcut}
         </kbd>
       </Button>
-      <CommandDialog title="搜索页面与设置" description="输入页面或设置名称，使用方向键选择，回车打开。" open={open} onOpenChange={handleOpenChange}>
+      <CommandDialog title="Search page and settings" description="Enter page or settings name, use arrow keys to select, Enter to open." open={open} onOpenChange={handleOpenChange}>
         <Command>
-          <CommandInput aria-label="搜索页面与设置" placeholder="搜索任务、视觉模型、审批等页面…" value={query} onValueChange={setQuery} />
+          <CommandInput aria-label="Search page and settings" placeholder="Searching tasks, vision models, approvals, etc." value={query} onValueChange={setQuery} />
           <CommandList>
-            <CommandEmpty>没有匹配的页面，试试“模型”或“任务”。</CommandEmpty>
+            <CommandEmpty>No matching page; try "Model" or "Task".</CommandEmpty>
             {renderGroups(query ? [...recommendations, ...settingItems] : [...settingItems, ...recommendations])}
           </CommandList>
         </Command>

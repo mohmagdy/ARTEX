@@ -1,12 +1,12 @@
 // ARTEX domain model — types used across the UI.
-// Derived from the functional spec (section 7: 关键数据形状).
+// Derived from the functional spec (section 7: About键data形状).
 
 export type TaskStatus = "created" | "queued" | "running" | "paused" | "done" | "failed" | "timeout";
 export type EngineMode = "exploring" | "paused" | "stalled" | "idle";
 
 export interface Task {
   id: string;
-  name?: string; // 可选任务名称;空/缺省=未命名,展示时回退到描述
+  name?: string; // OptionalTask name称;空/缺省=not命名,display时回退到Description
   category_id?: number;
   category_name?: string;
   pinned?: boolean;
@@ -23,7 +23,7 @@ export interface Task {
   queued?: boolean;
   active?: boolean;
   in_flight?: number;
-  findings?: { critical: number; high: number; medium: number; low: number }; // 已登记漏洞数(按严重度分档)
+  findings?: { critical: number; high: number; medium: number; low: number }; // 已registerVulnerabilitycount(By Severity分档)
   last_activity?: string;
   stalled?: boolean;
   goals_total?: number;
@@ -38,7 +38,7 @@ export interface Task {
   source_task_ids?: string[]; // directly related tasks inherited as read-only context
   archive_blocked_by_task_id?: string; // live direct dependent that must be archived first
   company_ids?: number[]; // associated company scopes; current company assets join the task at creation
-  coverage_enabled?: boolean; // 资产覆盖度功能开关(创建时定,默认开)；false=不计算/不展示覆盖度
+  coverage_enabled?: boolean; // Assetcoverage features开About(Create时定,Default开)；false=不计算/不display覆盖度
 }
 
 export interface TaskCategory {
@@ -54,7 +54,7 @@ export interface TaskTemplate {
   name: string;
   description: string;
   goal: string;
-  category_id?: number | null; // 预设分类；null/缺省=无
+  category_id?: number | null; // 预设Categories；null/缺省=None
   created_at: string;
   updated_at: string;
 }
@@ -168,7 +168,7 @@ export interface AssetNode {
   name: string;
   key: string; // nkey
   value?: string;
-  company_id?: string; // 归属公司资产 id；空=未归属
+  company_id?: string; // 归属CompanyAsset id；空=Unowned
   state: NodeState;
   confidence: number; // 0..1
   attrs?: Record<string, unknown>;
@@ -283,8 +283,8 @@ export interface TaskAssetScopeMutation {
 }
 
 // ---- Asset coverage graph (per task) ----
-// 力导向「资产覆盖图」的一个节点。key 唯一：资产="a:<id>"、公司="c:<id>"、
-// 无资产行的根域名="r:<domain>"。in_scope=false 的是仅用于连线的灰色上下文节点。
+// 力导向'Asset Coverage Map' anode.key 唯一: Asset="a:<id>", Company="c:<id>", 
+// NoneAssetline Root Domain="r:<domain>".in_scope=false  是仅用at连线 graycontextnode.
 export interface CoverageGraphNode {
   key: string;
   kind: "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint";
@@ -314,7 +314,7 @@ export interface CoverageGraphData {
   edges: CoverageGraphEdge[];
 }
 
-// 某资产在本任务探索图里关联到的意图/事实/发现（覆盖图节点抽屉用）。
+// 某AssetatThis TaskExplore图里Aboutlink到 Intent/Actual/Discover (覆盖图node抽屉用).
 export interface CoverageAssetRef {
   id: number;
   kind: string;
@@ -349,13 +349,13 @@ export interface WorkspaceFile {
   content?: string;
 }
 
-// 任务测试范围的一条（覆盖度分母 + 授权边界）。
+// TasksTest scope 一 (coverage denominator + 授权边界).
 export interface TaskScopeRow {
   id: number;
   task_id: number;
   kind: "company" | "root_domain" | "subdomain" | "ip" | "cidr" | "icp" | "keyword";
   company_id?: number;
-  company_name?: string; // 后端 JOIN companies 解析，仅 kind=company 有值
+  company_name?: string; // after端 JOIN companies Parse, 仅 kind=company 有值
   domain?: string;
   net?: string;
   value?: string;
@@ -365,14 +365,14 @@ export interface TaskScopeRow {
 
 export type CompanyScopeKind = "domain" | "ip" | "cidr" | "icp" | "keyword";
 
-// 新增企业时提交的结构化资产范围规则。
+// Add Enterprise时提交 结构化Asset Scope规则.
 export interface CompanyScopeRule {
   kind: CompanyScopeKind;
   value: string;
 }
 
-// 资产范围写入的结果。errors 是本次提交里不合法的行；warnings 是与本次提交无关、
-// 但会让归属结果不符合预期的既有数据问题（如 ip 字段存了主机名的资产）。
+// Asset Scope写In 结果.errors 是本times提交里不合法 line；warnings 是With本times提交NoneAbout, 
+// 但会让归属结果不符合预期 既有data问题 (e.g. ip char段存了主机名 Asset).
 export interface CompanyScopeMutation {
   added: number;
   skipped: number;
@@ -381,23 +381,23 @@ export interface CompanyScopeMutation {
   warnings?: string[];
 }
 
-// 公司资产范围规则的一条（归属唯一真值来源）。
+// CompanyAsset Scope规则 一 (归属唯一真值Source).
 export interface ScopeRow {
   id: number;
   company_id: number;
   kind: CompanyScopeKind;
   domain?: string; // kind=domain 时有值
   net?: string; // kind=ip|cidr 时有值
-  value?: string; // kind=icp|keyword 时可能由后端直接返回
-  raw: string; // 原始用户输入，用于显示和回填
+  value?: string; // kind=icp|keyword 时可能由after端直接Response
+  raw: string; // 原始用户Input, 用at显示和回填
   reason?: string;
 }
 
-// 企业：type=company 的资产节点 + 图标 + 资产计数 + 资产范围规则。
+// Enterprise: type=company  Assetnode + 图标 + Asset计count + Asset Scope规则.
 export interface Company {
   id: number;
   name: string;
-  logo?: string; // 远程图标 URL；空则前端用名称首字母
+  logo?: string; // 远程图标 URL；空则before端用Name首char母
   asset_count: number;
   scope?: ScopeRow[];
 }
@@ -420,11 +420,11 @@ export interface TaskNode {
   ts: string;
   source_task_id?: string;
   inherited?: boolean;
-  delete_reason?: string; // 意图假删除(state='deleted')时的删除原因
+  delete_reason?: string; // IntentSoft delete(state='deleted')时 Deletion Reason
 }
 
-// 播报板一页:按创建顺序分页的节点 + 这一页涉及的边 + 边另一端的节点(refs,按 id 索引),
-// 这样每条播报都能说清「从哪来、产出了什么」,而不用把整张图拉下来。
+// Dashboard一page:按Create顺序分page node + 这一page涉及 边 + 边additionally一端 node(refs,按 id 索引),
+// 这样Every播报都能says清'从哪来, Output了什么',而不用把整张图拉下来.
 export interface ExplorationNodePage {
   items: TaskNode[];
   total: number;
@@ -432,7 +432,7 @@ export interface ExplorationNodePage {
   size: number;
   edges: Edge[];
   refs: Record<string, TaskNode>;
-  // 节点 id → 该节点锚定的资产(播报板展开时顺带展示,含本页节点与其邻居)。
+  // node id → 该node锚定 Asset(DashboardExpand时顺带display,includes本pagenodeWith其邻居).
   assets: Record<string, FindingAsset[]>;
 }
 
@@ -445,7 +445,7 @@ export interface ExplorationNodeQuery {
   order?: "asc" | "desc";
 }
 
-// 目标管理卡片用的目标(后端已把 payload 拆成 text/vulnclass)。
+// TargetManage卡片用 Target(after端已把 payload 拆成 text/vulnclass).
 export interface TaskGoal {
   id: string;
   text: string;
@@ -456,7 +456,7 @@ export interface TaskGoal {
   ts: string;
 }
 
-// 约束管理卡片用的操作约束(allow=允许 / deny=禁止)。
+// 约束Manage卡片用 Operation Constraints(allow=Allow / deny=Ban).
 export type ConstraintKind = "allow" | "deny";
 export interface TaskConstraint {
   id: string;
@@ -469,7 +469,7 @@ export interface TaskConstraint {
 // ---- Findings ----
 export type Severity = "critical" | "high" | "medium" | "low";
 
-// 漏洞处置状态:待处理 / 处理中 / 已确认 / 已处理 / 已修复 / 误报 / 忽略 / 重复 / 风险接受 / 隔离(黑名单拦截)。
+// Vulnerability处置Status:Pending Process / Processing / Confirmed / Processed / Fixed / False Positive / Ignore / Duplicate / Risk Acceptance / Isolate(黑名单Intercept).
 export type FindingStatus =
   | "pending"
   | "in_progress"
@@ -482,7 +482,7 @@ export type FindingStatus =
   | "risk_accepted"
   | "quarantined";
 
-// FindingAsset 是一个漏洞绑定的资产(已在后端预渲染 label)。
+// FindingAsset 是aVulnerability绑定 Asset(已atafter端预渲染 label).
 export interface FindingAsset {
   id: string;
   type: string;
@@ -495,14 +495,14 @@ export interface Finding {
   report_evidence_version?: number;
   report_stale?: boolean;
   id: string;
-  finding_id?: string; // 独立 findings 表的行 id,状态更新的句柄(任务内旧节点可能缺失)
+  finding_id?: string; // 独立 findings 表 line id,StatusUpdate 句柄(Tasks内旧node可能缺失)
   vulnclass: string;
-  name?: string; // 漏洞名称;为空时展示回退到 vulnclass
+  name?: string; // Vulnerability Name;as空时display回退到 vulnclass
   severity: Severity;
   status: FindingStatus;
   summary: string;
   evidence: string;
-  report?: string; // 详细报告(Markdown);仅详情接口返回,列表为空
+  report?: string; // Detailed Report(Markdown);仅DetailAPIResponse,Listas空
   intent_id?: string;
   param_id?: string;
   task_id?: string;
@@ -513,7 +513,7 @@ export interface Finding {
   ts: string;
 }
 
-// FindingsPage 是发现列表的服务端分页响应。
+// FindingsPage 是DiscoverList Services端分pageResponse.
 export interface FindingsPage {
   items: Finding[];
   total: number;
@@ -523,7 +523,7 @@ export interface FindingsPage {
 
 export interface FindingGroup {
   task_id: string | number | null;
-  task_name?: string; // 可选任务名称;空/缺省=未命名
+  task_name?: string; // OptionalTask name称;空/缺省=not命名
   task_description: string;
   task_status: string;
   count: number;
@@ -549,7 +549,7 @@ export interface FindingDeepenResponse {
   queued: boolean;
 }
 
-// FindingStats 是发现全表聚合(统计卡 + 漏洞类型下拉),服务端计算,不受分页影响。
+// FindingStats 是Discover全表聚合(stats卡 + Vulnerability Type下拉),Services端计算,不受分pageImpact.
 export interface FindingStats {
   total: number;
   pending: number;
@@ -559,14 +559,14 @@ export interface FindingStats {
   low: number;
   vulnclasses: string[];
   tasks: FindingTaskOption[];
-  // 类型分布:后端呈现层已按规范桶折叠(别名合并),每桶带总数/已确认数与
-  // 桶内原始写法清单(把桶选项展开成列表筛选的多值条件)。缺省为空数组——
-  // 旧字段不动,vulnclasses 保持原始写法清单(选中项校验兼容)。
+  // Typedistribution:after端呈现层已按规范桶Collapse(别名合并),Every桶带总count/ConfirmedcountWith
+  // 桶内原始写法清单(把桶选项Expand成List筛选 多值件).缺省as空count组——
+  // 旧char段不动,vulnclasses 保持原始写法清单(Selected项校验兼容).
   vulnclass_counts?: FindingVulnClassCount[];
 }
 
-// FindingVulnClassCount 是类型分布里一个规范桶的计数行:总数 + 已确认数;
-// values 是该桶覆盖的原始写法(mock/旧档无该字段时回退用桶名单值筛选)。
+// FindingVulnClassCount 是Typedistribution里a规范桶 计countline:总count + Confirmedcount;
+// values 是该桶覆盖 原始写法(mock/旧档None该char段时回退用桶名单值筛选).
 export interface FindingVulnClassCount {
   vulnclass: string;
   count: number;
@@ -574,34 +574,34 @@ export interface FindingVulnClassCount {
   values?: string[];
 }
 
-// FindingTaskOption 是发现页「按任务」筛选下拉的一项:有漏洞的任务(描述为空表示任务已删除,
-// 前端回退展示 id)及其漏洞条数。
+// FindingTaskOption 是Discoverpage'按Tasks'筛选下拉 一项:有Vulnerability Tasks(Descriptionas空表示Task deleted,
+// before端回退display id)及其Vulnerabilitycount.
 export interface FindingTaskOption {
   id: string | number;
-  name?: string; // 可选任务名称;空/缺省=未命名
+  name?: string; // OptionalTask name称;空/缺省=not命名
   description: string;
   count: number;
 }
 
-// FindingQuery 是发现列表分页/筛选/排序参数。
+// FindingQuery 是DiscoverList分page/筛选/排序Parameters.
 export interface FindingQuery {
   page: number;
   pageSize: number;
   severity?: "all" | Severity;
   status?: "all" | FindingStatus;
   vulnclass?: string;
-  task?: string; // 任务 id;"all"/空 = 不按任务筛选
+  task?: string; // Tasks id;"all"/空 = 不按Tasks筛选
   query?: string;
   sort?: "severity" | "time";
-  // 资产树节点 key;选中一个节点 = 选中它的整棵子树。空 = 不按资产筛选。
+  // Asset树node key;Selectedanode = Selected它 整棵子树.空 = 不By Asset筛选.
   assetScope?: string;
 }
 
-// ---- Findings by asset (资产视图) ----
+// ---- Findings by asset (Asset视图) ----
 export type FindingAssetKind = "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint" | "none";
 
-// FindingAssetNode 是资产树的一个节点。key 形如 a:<id>(资产)、c:<id>(企业)、
-// r:<domain>(库里没有资产行的根域名)、__none__(未关联资产)。
+// FindingAssetNode 是Asset树 anode.key 形e.g. a:<id>(Asset), c:<id>(Enterprise), 
+// r:<domain>(库里没有Assetline Root Domain), __none__(No related assets).
 export interface FindingAssetNode {
   key: string;
   parent?: string;
@@ -609,8 +609,8 @@ export interface FindingAssetNode {
   label: string;
   asset_id?: number;
   company_id?: number;
-  self: number; // 直接挂在该资产上的发现数
-  total: number; // 含子孙、按发现去重
+  self: number; // 直接挂at该Asset上 Discovercount
+  total: number; // includes子孙, 按Discover去重
   critical: number;
   high: number;
   medium: number;
@@ -625,7 +625,7 @@ export interface FindingAssetTree {
   dropped_kinds?: string[];
 }
 
-// FINDING_UNASSIGNED_ASSET 与后端 db.FindingUnassignedAsset 对应。
+// FINDING_UNASSIGNED_ASSET Withafter端 db.FindingUnassignedAsset 对应.
 export const FINDING_UNASSIGNED_ASSET = "__none__";
 
 // ---- Activity / sessions ----
@@ -643,12 +643,12 @@ export type ActivityKind =
   | "llm_failover" // task-level provider switch / chain exhaustion audit event
   | "intercept_request"; // user-approval request from the intercept layer
 
-// ChatAttachment 是一次上传的文件:path 相对该会话/任务工作目录(即 agent 的 CWD)。
+// ChatAttachment 是一timesUpload File:path 相对该Sessions/TasksWorking directory(即 agent   CWD).
 export interface ChatAttachment {
   name: string;
   path: string;
   size: number;
-  abs?: string; // 绝对路径(scope=staging 暂存上传时返回;建任务前把它写进描述)
+  abs?: string; // 绝对路径(scope=staging 暂存Upload时Response;建Tasksbefore把它写进Description)
 }
 
 export interface Activity {
@@ -705,24 +705,24 @@ export interface TaskLLMResolutions {
   worker: TaskLLMResolution;
 }
 
-// ---- Agent triggers (P3 调度，仅自定义 agent) ----
+// ---- Agent triggers (P3 调度, 仅Custom agent) ----
 export interface AgentTrigger {
   id: number;
   agent_key: string;
   enabled: boolean;
-  interval_sec: number; // 定时:每 N 秒(0=不定时)
-  on_finding: boolean; // 任意任务发现 finding 时触发
-  on_goal_met: boolean; // 任意任务达成目标时触发
-  on_task_timeout: boolean; // 任意任务超时时触发
-  on_tool_call: boolean; // 选中工具被调用(执行完成)时触发
-  on_task_create: boolean; // 任意任务被创建时触发
-  interval_message: string; // 各触发条件的独立用户消息
+  interval_sec: number; // scheduled:Every N Second(0=不scheduled)
+  on_finding: boolean; // 任意TasksDiscovery finding triggers when
+  on_goal_met: boolean; // 任意Tasks达成Targettriggers when
+  on_task_timeout: boolean; // 任意Task Timeouttriggers when
+  on_tool_call: boolean; // SelectedTools被Invocation(执lineComplete)triggers when
+  on_task_create: boolean; // 任意Tasks被Createtriggers when
+  interval_message: string; // 各Trigger件 独立User Message
   finding_message: string;
   goal_message: string;
   task_timeout_message: string;
   tool_call_message: string;
   task_create_message: string;
-  tool_names: string[]; // on_tool_call 选中的工具 key(至少一个)
+  tool_names: string[]; // on_tool_call Selected Tools key(至少a)
   last_fire?: string;
 }
 
@@ -808,7 +808,7 @@ export interface BatchControlItem {
   error?: string;
 }
 
-// 批量改分类的逐任务结果。失败只可能是任务已被删除，分类本身的写入是原子的。
+// 批量改Categories 逐Tasks结果.Failed只可能是Task donedeleted, Categories本身 写In是原子 .
 export interface BatchCategoryItem {
   id: string;
   ok: boolean;
@@ -924,8 +924,8 @@ export interface TrafficHost {
 // ---- App settings (runtime toggles) ----
 export interface Settings {
   traffic_capture: boolean;
-  agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认关闭；不影响人工绑定
-  llm_record: boolean; // LLM 录制开关（默认关）；关闭时不记录任何 LLM 调用
+  agent_traffic_binding: boolean; // Agent AutoBound TrafficEvidence, Default Off；不Impact人工绑定
+  llm_record: boolean; // LLM Recording开About (DefaultAbout)；Close时不Record任何 LLM Invocation
   // Web search. brave_key_set / tavily_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
   web_search_enabled: boolean;
@@ -935,49 +935,49 @@ export interface Settings {
   // write-only: only sent on PUT to store/clear the key.
   brave_search_api_key?: string;
   tavily_search_api_key?: string;
-  // 独立出口代理(http/https/socks5)，用于访问搜索端点；与记录流量的 MITM 代理无关。空=直连。
+  // 独立Out口Proxy(http/https/socks5), 用at访问搜索Endpoint；WithRecordTraffic  MITM ProxyNoneAbout.空=direct connect.
   web_search_proxy?: string;
-  // 全局出口代理(http/https/socks5，可带 user:pass)，所有目标流量走它。开启流量捕获时作为
-  // MITM 上游；关闭捕获时直接注入 agent 的 bash/WebFetch。空=直连。
+  // 全局Out口Proxy(http/https/socks5, can include user:pass), allTarget Traffic走它.EnableTraffic capture时作as
+  // MITM Upstream；Stop Capture时直接注In agent   bash/WebFetch.空=direct connect.
   global_proxy?: string;
-  python_interpreter?: string; // 自定义脚本工具的 python 解释器路径(空=运行时检测)
-  workers?: number; // 并发工作 agent 数(默认3)；对之后启动的任务生效
-  // 任务并发上限:同时「运行中」的任务数上限。关闭=不限;开启后新建任务超限则排队,有空位自动启动。
-  task_concurrency_enabled?: boolean; // 默认 false
-  task_concurrency_limit?: number; // 开启后默认 5
-  // LLM 轮询(故障转移)。默认关；开启后「未指定模型」的 agent 在当前配置不可用
-  // （余额不足/key 失效/限流/服务异常）时自动切到下一个配置。
-  llm_pool_enabled?: boolean; // 默认 false
-  // 绑定了指定配置的 agent/任务失败时是否也回落到轮询链。默认 false = 绑定即独占。
+  python_interpreter?: string; // CustomScriptTools  python interpreter路径(空=运line时检test)
+  workers?: number; // 并send工作 agent count(Default3)；Applies to future tasks
+  // Tasks并sendMax:同时'Running' TaskscountMax.Close=Unlimited;EnableafterCreate Task超限则排队,有空位Auto启动.
+  task_concurrency_enabled?: boolean; // Default false
+  task_concurrency_limit?: number; // EnableafterDefault 5
+  // LLM Round-robin(Failover).DefaultAbout；Enableafter'Model not specified'  agent atCurrent configuration不可用
+  //  (余额不足/key 失效/限流/Servicesanomaly), it auto-switches to the next configuration.
+  llm_pool_enabled?: boolean; // Default false
+  // 绑定了specifyConfiguration  agent/TasksFailed时是否也回落到Round-robin链.Default false = 绑定即独占.
   llm_pool_bind_fallback?: boolean;
-  // 操作约束注入范围(默认都开):把任务的 allow/deny 约束拼进对应 agent 的系统提示。
+  // Operation Constraints注In范围(Default都开):把Tasks  allow/deny 约束拼进对应 agent  SystemPrompt.
   constraints_inject_planner?: boolean;
   constraints_inject_worker?: boolean;
-  // 实验功能:noa 模型驱动上下文压缩(默认关)。开启后平台接入的四类 agent(planner/
-  // worker/主 agent/对话)由 noa 接管上下文压缩,取代内置 compaction;每 run 读一次,对
-  // 之后启动的 run 生效。
+  // experimental feature:noa Model驱动contextCompress(DefaultAbout).Enableafter平台接In 四type agent(planner/
+  // worker/主 agent/Chat)由 noa 接管contextCompress,fetch代Built-in compaction;Every run 读一times,对
+  // 之after启动  run takes effect.
   noa_compaction?: boolean;
-  // ---- 漏洞 IM 推送（渠道本身是独立资源，见 /api/notify/*，这里只有三项全局配置）----
-  notify_enabled?: boolean; // 推送总开关，默认开；用于维护期一键止血
-  notify_public_base_url?: string; // 漏洞详情回链的外部访问地址；空=消息不带回链
-  notify_digest_interval_min?: number; // 汇总模式周期（分钟），默认 30
+  // ---- Vulnerability IM 推送 (Channel本身是独立资源, see /api/notify/*, 这里only三项Global Configuration)----
+  notify_enabled?: boolean; // Push Master Switch, Default开；用at维护期一键止血
+  notify_public_base_url?: string; // VulnerabilityDetail回链 外部访问Address；空=message不带回链
+  notify_digest_interval_min?: number; // SummaryMode周期 (分钟), Default 30
 }
 
-// ---- 漏洞 IM 推送 ----
+// ---- Vulnerability IM 推送 ----
 
-// NotificationFilter 是渠道的过滤条件，字段全部可选，缺省即不过滤。
-// 后端对所有字段都不加校验：配置畸形时按「命中」处理（宁可多推不可漏推）。
+// NotificationFilter 是Channel 过滤件, char段AllOptional, 缺省即不过滤.
+// after端对allchar段都不加校验: Configuration畸形时按'命medium'处理 (宁可多推不可漏推).
 export interface NotificationFilter {
   min_severity?: string; // "" | low | medium | high | critical
-  task_ids?: number[]; // 空=不限；非空则要求与漏洞所属任务有交集
-  asset_ids?: number[]; // 空=不限；非空则要求与漏洞锚定资产有交集
-  vulnclass_include?: string[]; // 空=全收；非空则要求漏洞类型命中任一关键词（大小写不敏感子串）
-  vulnclass_exclude?: string[]; // 命中任一关键词即排除（排除优先于包含）
-  on_status_change?: boolean; // 是否也接收漏洞处置状态变更事件
+  task_ids?: number[]; // 空=Unlimited；非空则to求WithVulnerabilityParent Task有交集
+  asset_ids?: number[]; // 空=Unlimited；非空则to求WithVulnerability锚定Asset有交集
+  vulnclass_include?: string[]; // 空=全收；非空则to求Vulnerability Type命medium任一Keywords (Size写不敏感子串)
+  vulnclass_exclude?: string[]; // 命medium任一Keywords即Exclude (Exclude优先at包includes)
+  on_status_change?: boolean; // 是否也接收Vulnerability处置StatusChangeevent
 }
 
-// NotificationChannel 是一个渠道实例。config 的字段随 kind 而异，
-// 且凭据字段在读取时被替换成 "__masked__" 开头的掩码值——原样回传即表示「不改」。
+// NotificationChannel 是aChannel实例.config  char段随 kind 而异, 
+// 且凭据char段at读fetch时被替换成 "__masked__" 开头 掩码值——原样回传即表示'不改'.
 export interface NotificationChannel {
   id: number;
   name: string;
@@ -989,12 +989,12 @@ export interface NotificationChannel {
   rate_per_min: number;
   created_at: string;
   updated_at: string;
-  // secret_keys 由后端按渠道类型给出，前端据此渲染密码框与「留空即不改」提示，
-  // 不硬编码任何渠道知识。
+  // secret_keys 由after端按Channel Type给Out, before端据此渲染Password框With'leave blank即不改'Prompt, 
+  // 不硬编码任何Channel知识.
   secret_keys: string[];
 }
 
-// NotificationKind 是 /api/notify/meta 返回的渠道类型元数据。
+// NotificationKind 是 /api/notify/meta Response Channel Type元data.
 export interface NotificationKind {
   kind: string;
   default_rate_per_min: number;
@@ -1017,7 +1017,7 @@ export interface NotificationMeta {
   };
 }
 
-// NotificationDelivery 是一条投递记录，用于投递历史与失败重发。
+// NotificationDelivery 是一Delivery Logs, 用at投递历史WithFailedResend.
 export interface NotificationDelivery {
   id: number;
   finding_id: string;
@@ -1048,67 +1048,67 @@ export interface LLMProfile {
   rate_per_second: number;
   rate_per_minute: number;
   context_window_k?: number;
-  // 思考开关(thinking.type): ""=不发送(默认) | "disabled"=关闭 | "enabled"=开启
+  // thinking开About(thinking.type): ""=不send送(Default) | "disabled"=Close | "enabled"=Enable
   thinking_type?: string;
-  // 思考强度: ""=不发送(默认) | "low"/"medium"/"high"/"xhigh"/"max"
+  // thinking强度: ""=不send送(Default) | "low"/"medium"/"high"/"xhigh"/"max"
   reasoning_effort?: string;
   is_default: boolean;
-  // 轮询顺位：越大越先被选中。激活配置恒为链首，与本值无关。
+  // Round-robin顺位: 越大越先被Selected.the active configuration is always链首, With本值NoneAbout.
   priority?: number;
-  // true = 不作为故障转移目标（仍可被 agent/任务显式绑定使用）。
+  // true = 不作asFailoverTarget (仍可被 agent/Tasks显式绑定Use).
   pool_exclude?: boolean;
-  // true（默认）= 流式(SSE) | false = 真·非流式(stream:false，一次性返回)。
+  // true (Default)= 流式(SSE) | false = 真·非流式(stream:false, 一times性Response).
   streaming?: boolean;
-  // 单次回复的输出上限(token)。0 = 不发送该字段，由服务端默认值决定。
-  // 注意与 context_window_k 区分：后者是模型总容量，只在本地用于压缩阈值。
+  // 单times回复 OutputMax(token).0 = doesn't send this field; the server-side default decides.
+  // 注意With context_window_k 区分: after者是Model总容量, 只at本地用atCompress阈值.
   max_tokens?: number;
-  // 上限用哪个请求字段名，仅 format="openai" 有意义：
-  // ""=max_tokens(默认) | "max_completion_tokens"(OpenAI 推理模型只认它)
+  // Max用哪Requestchar段名, 仅 format="openai" 有意义: 
+  // ""=max_tokens (default) |"max_completion_tokens"(OpenAI ReasoningModel只认它)
   max_tokens_field?: string;
-  // 自定义会话头名：非空时每次请求带该 HTTP 头，头值=当前会话/意图的 session id。
-  // ""=不发送。用于按 session-id 头做提示缓存/粘性路由的网关。
+  // CustomSessions头名: 非空时EverytimesRequest带该 HTTP 头, 头值=ActiveSessions/Intent  session id.
+  // ""=不send送.用at按 session-id 头做PromptBuffer存/sticky-routed network.
   session_header_key?: string;
-  // 本配置对重试的覆盖（建连/空响应/同 provider 安全窗口）。留空/全 0 = 跟随全局策略。
+  // 本Configuration对Retry 覆盖 (建连/空Response/同 provider 安全窗口).leave blank/全 0 = Follow globalPolicy.
   retry?: LLMRetryOverride;
 }
 
-// ---- LLM 重试策略 ----
-// 一层重试的两个旋钮。两者都是「0 = 未配置」：
-//   attempts    0=用默认次数 | -1=关闭该层重试 | >0=重试次数
-//   interval_ms 0=用默认的指数退避 | >0=改用这个固定毫秒间隔
+// ---- LLM RetryPolicy ----
+// 一层Retry 两旋钮.两者都是'0 = Unconfigured': 
+//   attempts    0=use defaulttimescount | -1=Close该层Retry | >0=Retry Count
+//   interval_ms 0=use default 指count退避 | >0=改用这固定毫Second间隔
 export interface LLMRetryRule {
   attempts: number;
   interval_ms: number;
 }
 
-// 单个 LLM 配置能覆盖的三层（都是「跟着端点走」的重试）。
+// 单 LLM Configuration能覆盖 三层 (都是'跟着Endpoint走' Retry).
 export interface LLMRetryOverride {
-  connect: LLMRetryRule; // 建连重试：连接重置/超时/429/5xx，流开始前
-  empty: LLMRetryRule; // 空响应重试：完成但没有任何内容（仅 openai 格式）
-  stream: LLMRetryRule; // 同 provider 安全窗口重试：未交付输出前的断流重放
+  connect: LLMRetryRule; // Reconnect attempt: 连接重置/Timeout/429/5xx, 流Startbefore
+  empty: LLMRetryRule; // Empty response retry: Complete但没有任何内容 (仅 openai Format)
+  stream: LLMRetryRule; // Retry with same provider security window: not交付Outputbefore 断流重放
 }
 
-// 全局策略 = 上面三层的默认值 + 两层只有全局的：
-//   breaker 轮询熔断（attempts=连续几次瞬时失败熔断，interval_ms=固定冷却时长）
-//   intent  意图重跑（worker 以 model_error 收场后整条意图重跑）
+// 全局Policy = 上面三层 Default Value + 两层only全局 : 
+//   breaker Polling Circuit Breaker (attempts=连续几times瞬时Failed熔断, interval_ms=固定Cooldown时长)
+//   intent  Re-run Intent (worker with model_error 收场after整Re-run Intent)
 export interface LLMRetryPolicy extends LLMRetryOverride {
   breaker: LLMRetryRule;
   intent: LLMRetryRule;
 }
 
-// ---- LLM 轮询（故障转移）----
-// 一个配置在轮询链中的位置与健康状态。state:
-//   ok       正常
-//   degraded 有连续失败但未达熔断阈值
-//   tripped  已熔断，冷却期内被跳过（cooldown_secs 为剩余秒数）
+// ---- LLM Round-robin (Failover)----
+// aConfigurationatRound-robin链medium 位置With健康Status.state:
+//   ok       Normal
+//   degraded 有consecutive failures但not达熔断阈值
+//   tripped  Circuit-Breaker, Cooldown期内被Skip (cooldown_secs as剩余Secondcount)
 export interface LLMPoolMember {
   profile_id: string;
   name: string;
   model: string;
   format: string;
   priority: number;
-  active: boolean; // 是否为当前激活配置（恒为链首）
-  excluded: boolean; // pool_exclude：不参与轮询
+  active: boolean; // 是否asActiveActiveConfiguration (恒as链首)
+  excluded: boolean; // pool_exclude: Skip polling
   state: "ok" | "degraded" | "tripped";
   fails: number;
   trips: number;
@@ -1126,22 +1126,22 @@ export interface LLMPoolStatus {
 // ---- Agents ----
 export interface Agent {
   id: string;
-  key: string; // 内置为 goals/planner/mainagent/worker；自定义为用户自定 key
+  key: string; // Built-inas goals/planner/mainagent/worker；Customas用户自定 key
   name: string;
   description?: string;
   role: string;
   builtin: boolean;
   enabled: boolean;
-  llm_profile_id?: number | null; // 绑定的 LLM 配置；null/absent = 跟随任务/会话/全局
-  max_turns?: number; // 0 = 无限制
-  run_seconds?: number; // worker 单次运行墙钟上限(秒)；0 = 无限制
-  web_search?: boolean; // 是否启用网络搜索(受系统全局开关门控)
-  interactive_shell?: boolean; // 是否启用交互式 shell(持久 PTY 会话工具族)
-  // P3 触发后处理策略(仅自定义 agent 有意义)
-  trigger_run_mode?: "serial" | "parallel"; // 串行排队 / 每次触发各自并发一个会话
-  trigger_merge_mode?: "by_task" | "all" | "none"; // 仅 serial：同任务合并 / 全部合并 / 不合并
-  trigger_max_parallel?: number; // 仅 parallel：每 agent 并发上限；0=不限
-  // 绑定数量(仅列表接口返回)：可见 MCP / 可见 Skill / 绑定工具
+  llm_profile_id?: number | null; // 绑定  LLM Configuration；null/absent = 跟随Tasks/Sessions/全局
+  max_turns?: number; // 0 = None限制
+  run_seconds?: number; // worker 单times运line墙钟Max(Second)；0 = None限制
+  web_search?: boolean; // 是否EnableNetwork Search(受System全局开About门控)
+  interactive_shell?: boolean; // 是否EnableInteractive式 shell(持久 PTY SessionsTools族)
+  // P3 Triggerafter处理Policy(仅Custom agent 有意义)
+  trigger_run_mode?: "serial" | "parallel"; // 串line排队 / EverytimesTrigger各自并sendaSessions
+  trigger_merge_mode?: "by_task" | "all" | "none"; // 仅 serial: 同Tasks合并 / All合并 / Don't merge
+  trigger_max_parallel?: number; // 仅 parallel: Every agent 并sendMax；0=Unlimited
+  // 绑定count量(仅ListAPIResponse): visible MCP / visible Skill / 绑定Tools
   mcp_count?: number;
   skill_count?: number;
   tool_count?: number;
@@ -1167,13 +1167,13 @@ export interface AgentDetail {
   variables: PromptVar[];
   versions: PromptVersion[];
   visibility: { mcp: number[]; skill: string[] };
-  // 可绑定的 LLM 配置候选(供「默认模型」下拉)；当前绑定见 agent.llm_profile_id
+  // 可绑定  LLM Configuration候选(供'DefaultModel'下拉)；Active绑定see agent.llm_profile_id
   llm_profiles?: { id: number; name: string; model: string; is_default: boolean }[];
-  wrapup_prompt?: string; // 已保存的收尾提示词(空=用内置默认)
-  wrapup_default?: string; // 内置默认收尾提示词(占位/恢复默认)
-  wrapup_max_turns?: number; // 已保存的收尾轮数(0=用内置默认)
-  wrapup_max_turns_default?: number; // 内置默认收尾轮数(供 "0=默认N" 提示)
-  // 任务级超时收尾词(仅 worker/planner，task_timeout_wrapup_supported=true 时才显示该分区)
+  wrapup_prompt?: string; // Saved Closing Prompt(空=uses the built-in default)
+  wrapup_default?: string; // Built-inDefaultClosing Prompt(占位/Reset to Default)
+  wrapup_max_turns?: number; // Saved 收尾roundcount(0=uses the built-in default)
+  wrapup_max_turns_default?: number; // Built-inDefault收尾roundcount(供 "0=Default N" Prompt)
+  // Tasks级Timeout收尾词(仅 worker/planner, task_timeout_wrapup_supported=true 时才显示该分区)
   task_timeout_wrapup_supported?: boolean;
   task_timeout_wrapup_prompt?: string;
   task_timeout_wrapup_default?: string;
@@ -1210,23 +1210,23 @@ export interface SkillItem {
   compatibility?: string; // optional: environment requirements
   mcps?: string[]; // MCP server names this skill unlocks on load
   files: string[]; // files in the skill directory
-  // 调用统计（skill_usage 账本）。从未被调用过的 skill：calls=0、last_used 缺省。
+  // Invocation Statistics (skill_usage 账本).从not被Invocation过  skill: calls=0, last_used 缺省.
   calls: number;
-  tasks: number; // 加载过它的任务数（chat 会话不计入）
-  usage_agents: string[]; // 加载过它的 agent key
+  tasks: number; // Load过它 Taskscount (chat Sessions不计In)
+  usage_agents: string[]; // Load过它  agent key
   last_used?: string;
 }
 
-// SkillCall 是一次 Skill() 调用（单个 skill 的最近调用列表）。
+// SkillCall 是一times Skill() Invocation (单 skill  Recent CallsList).
 export interface SkillCall {
   ts: string;
   agent_key: string;
-  task_id: number; // 0 = 非任务场景（对话会话）
+  task_id: number; // 0 = 非Tasks场景 (Conversation Session)
   session_id: string;
   args_len: number;
 }
 
-// MissingSkill 是被点名但不存在的 skill —— "想用但没有"的缺口。
+// MissingSkill 是被点名但不exists  skill —— "Wanted but none available" 缺口.
 export interface MissingSkill {
   skill: string;
   calls: number;
@@ -1234,7 +1234,7 @@ export interface MissingSkill {
   last_used?: string;
 }
 
-// ---- Tools (内置工具目录) ----
+// ---- Tools (Built-inTools目录) ----
 // key + handler live in Go; only these fields are page-editable. system tools lock
 // the key and the parameter *structure* (name/type/required) — the per-param
 // description/default and the agent binding are what move.
@@ -1246,10 +1246,10 @@ export interface Tool {
   schema: Record<string, any>; // full JSON-Schema (object with properties)
   agents: string[]; // bound agent keys
   enabled: boolean;
-  kind?: "builtin" | "shell" | "command" | "script" | "http"; // 自定义工具类型
+  kind?: "builtin" | "shell" | "command" | "script" | "http"; // Custom toolsType
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  exec?: Record<string, any>; // 自定义工具执行规格(kind!=builtin)
-  deferred?: boolean; // schema 延迟(SearchExtraTools/ExecuteExtraTool)
+  exec?: Record<string, any>; // Custom tools执line规格(kind!=builtin)
+  deferred?: boolean; // schema Latency(SearchExtraTools/ExecuteExtraTool)
   calls?: number; // persistent runtime invocation count (older APIs may omit it)
 }
 
@@ -1296,24 +1296,24 @@ export interface InterceptPending {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tool_input: Record<string, any>;
   status: "pending" | "allowed" | "denied" | "timeout";
-  reason: string; // 规则 message 或模型判定理由(模型判定带 [模型] 前缀)
+  reason: string; // 规则 message OrModel determination理由(Model determination带 [Model] before缀)
   decided_at?: string;
   created_at: string;
 }
 
-// JudgeConfig: 模型兜底审批(仅当没有任何拦截规则命中时由模型判断)的全局配置。
+// JudgeConfig: Model Fallback Approval(仅当No interception rules matched时由Model判断) Global Configuration.
 export interface JudgeConfig {
   review_edit?: boolean;
   enabled: boolean;
-  profile_id: number; // 0 = 跟随激活/默认配置
-  prompt: string; // 判定提示词;GET 未设置时后端回填内置模板全文
-  timeout_seconds: number; // 模型调用超时
-  fail_action: "allow" | "ask" | "deny"; // 模型出错/超时/不可解析时的回退
-  ask_timeout_seconds: number; // 模型判 ask 转人工后的审批等待超时
-  ask_timeout_action: "allow" | "deny"; // 审批超时后的默认动作
+  profile_id: number; // 0 = 跟随Active/DefaultConfiguration
+  prompt: string; // 判定Prompt词;GET not设置时after端回填Built-inTemplate全文
+  timeout_seconds: number; // ModelInvocationTimeout
+  fail_action: "allow" | "ask" | "deny"; // ModelOut错/Timeout/不可Parse时 回退
+  ask_timeout_seconds: number; // Model判 ask 转人工after 审批etc.待Timeout
+  ask_timeout_action: "allow" | "deny"; // 审批Timeoutafter Default动作
 }
 
-// JudgeUsage: 模型兜底审批(judge 通道)的累计 token 用量 + 近 N 天每日序列。
+// JudgeUsage: Model Fallback Approval(judge 通道) 累计 token Usage + 近 N 天Every日序列.
 export interface JudgeDayUsage {
   date: string; // YYYY-MM-DD (UTC)
   calls: number;
@@ -1341,7 +1341,7 @@ export interface InterceptApprovalRow extends InterceptPending {
   rule_name: string; // "" if rule was deleted
 }
 
-// ── 资产同步 (ScopeSentry 数据源) ──────────────────────────────────────────────
+// ── Asset Sync (ScopeSentry data source) ──────────────────────────────────────────────
 export interface SSProject {
   id: string; // MongoDB ObjectID — used as filter.project
   name: string;
@@ -1382,7 +1382,7 @@ export interface CommandRecord {
   created_at: string;
 }
 
-// 单个工具的调用统计（/commands/stats）；errors 为其中失败的次数。
+// 单tools Invocation Statistics (/commands/stats)；errors asamong whichFailed timescount.
 export interface ToolStat {
   tool: string;
   total: number;
@@ -1410,9 +1410,9 @@ export interface LLMRecordItem {
 export interface LLMRecordDetail extends LLMRecordItem {
   request_body: string;
   response_body: string;
-  // provider 实际收发的 HTTP 原文：请求为 buildBody() 发出的完整 body（含工具
-  // schema），响应为原始 SSE 帧。上面的 request_body/response_body 是归一化视图，
-  // 丢弃了工具 schema 与 tool_use 块。旧记录为空。
+  // provider 实际收send  HTTP raw text: Requestas buildBody() sendOut full body (includesTools
+  // schema), Responseas原始 SSE 帧.上面  request_body/response_body 是归一化视图, 
+  // 丢弃了Tools schema With tool_use 块.旧Recordas空.
   raw_request?: string;
   raw_response?: string;
 }
@@ -1542,41 +1542,41 @@ export interface FindingTrafficDetail {
   response: EvidenceBodyPreview;
 }
 
-/** GET /api/update/check —— 当前版本与 GitHub 最新正式版的比较结果。 */
+/** GET /api/update/check —— Current versionWith GitHub 最new正式版 比较结果. */
 export interface UpdateCheck {
-  /** 当前运行的版本；开发构建为 "dev" 或 git describe 的带后缀形式。 */
+  /** Active运line Version；开send构建as "dev" Or git describe  带after缀形式. */
   current: string;
-  /** 运行形态。docker 下换装只作用于容器可写层，重建容器会退回镜像版本。 */
+  /** 运line形态.docker 下换装只作用at容器可写层, 重建容器会退回镜像Version. */
   mode: "docker" | "binary";
   os: string;
   arch: string;
   repo: string;
-  /** 是否存在可回滚的上一版本（artex.old）。 */
+  /** 是否exists可回滚 上一Version (artex.old). */
   has_backup: boolean;
-  /** 本次启动时自更新自举的结论（换装失败 / 已回滚等），无事发生时为空。 */
+  /** 本times启动时自Update自举 结论 (换装Failed / 已回滚etc.), None事send生时as空. */
   boot_notice?: string;
   rolled_back?: boolean;
-  /** 查询 GitHub 失败时给出原因，此时下面的字段都不会有。 */
+  /** 查询 GitHub Failed时给OutReason, 此时下面 char段都Won't有. */
   error?: string;
   latest?: string;
   notes?: string;
   html_url?: string;
   published_at?: string;
-  /** 当前平台对应的发布包名，以及该 Release 是否真的带了它。 */
+  /** Active平台对应 send布包名, with及该 Release 是否真 带了它. */
   asset?: string;
   asset_available?: boolean;
   size?: number;
   has_update?: boolean;
-  /** 双方版本号是否可比较；开发构建为 false，此时禁用一键更新。 */
+  /** 双方Version号是否可比较；开send构建as false, 此时禁用一键Update. */
   comparable?: boolean;
-  /** comparable 为 false 时的说明。 */
+  /** comparable as false 时 Description. */
   reason?: string;
 }
 
-/** /api/update/stream 推送的一条更新进度。 */
+/** /api/update/stream 推送 一Update进度. */
 export interface UpdateProgress {
   phase: "idle" | "downloading" | "verifying" | "extracting" | "staged" | "failed";
-  /** 仅下载阶段有意义（0-100）；其余阶段为 -1。 */
+  /** 仅Download阶段有意义 (0-100)；其余阶段as -1. */
   percent: number;
   message: string;
   version?: string;

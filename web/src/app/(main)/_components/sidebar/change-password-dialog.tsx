@@ -42,22 +42,22 @@ export function ChangePasswordDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!oldPassword || !newPassword) {
-      toast.error("请填写当前密码和新密码");
+      toast.error("Please enter current and new password");
       return;
     }
     if (newPassword !== confirmPassword) {
-      toast.error("两次输入的新密码不一致");
+      toast.error("New passwords do not match");
       return;
     }
     setSaving(true);
     api
       .changePassword(oldPassword, newPassword)
       .then(() => {
-        toast.success("密码已修改，请重新登录");
+        toast.success("Password changed, please log in again");
         auth.clearToken();
         window.location.assign("/login");
       })
-      .catch((err) => toast.error(`修改失败：${(err as Error).message}`))
+      .catch((err) => toast.error(`Update failed: ${(err as Error).message}`))
       .finally(() => setSaving(false));
   }
 
@@ -66,14 +66,14 @@ export function ChangePasswordDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit}>
           <DialogHeader>
-            <DialogTitle>修改密码</DialogTitle>
+            <DialogTitle>Change Password</DialogTitle>
             <DialogDescription>
-              用户名固定为 <b>ARTEX</b>。需先输入当前密码验证；修改后所有会话立即失效，需要重新登录。
+              Usernamefixed to <b>ARTEX</b>.requires entering the current password first for verification；After changing it, all sessions are invalidated immediately and require logging in again.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3 py-4">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cp-old">当前密码</Label>
+              <Label htmlFor="cp-old">Current password</Label>
               <Input
                 id="cp-old"
                 type="password"
@@ -84,7 +84,7 @@ export function ChangePasswordDialog({
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cp-new">新密码</Label>
+              <Label htmlFor="cp-new">New Password</Label>
               <Input
                 id="cp-new"
                 type="password"
@@ -95,7 +95,7 @@ export function ChangePasswordDialog({
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cp-confirm">确认新密码</Label>
+              <Label htmlFor="cp-confirm">Confirm New Password</Label>
               <Input
                 id="cp-confirm"
                 type="password"
@@ -108,10 +108,10 @@ export function ChangePasswordDialog({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-              取消
+              Cancel
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "修改中…" : "确认修改"}
+              {saving ? "Modifying…" : "Confirm Modification"}
             </Button>
           </DialogFooter>
         </form>
