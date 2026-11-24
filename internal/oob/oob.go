@@ -45,15 +45,15 @@ func Validate(c Config) error {
 		return nil
 	}
 	if strings.TrimSpace(c.ServerURL) == "" {
-		return fmt.Errorf("oob: 已启用但 server_url 为空；请配置自建地址或删除 oob 配置以使用默认公共服务")
+		return fmt.Errorf("oob: enabled but server_url is empty; configure a self-hosted address or remove oob config to use the default public service.")
 	}
 	for _, raw := range strings.Split(c.ServerURL, ",") {
 		raw = strings.TrimSpace(raw)
 		if raw == "" {
-			return fmt.Errorf("oob: server_url 包含空地址")
+			return fmt.Errorf("oob: server_url contains empty address")
 		}
 		if strings.HasPrefix(strings.ToLower(raw), "http://") {
-			return fmt.Errorf("oob: 不允许明文 HTTP 服务地址 %q；请使用 HTTPS 或仅填写主机名", raw)
+			return fmt.Errorf("oob: Plain-text HTTP service address %q prohibited; use HTTPS or hostname only", raw)
 		}
 	}
 	return nil
@@ -110,7 +110,7 @@ func (t *healthTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err != nil {
 			t.state.record(err)
 		} else if resp != nil && resp.StatusCode >= http.StatusBadRequest {
-			t.state.record(fmt.Errorf("oob: 轮询返回 HTTP %d", resp.StatusCode))
+			t.state.record(fmt.Errorf("oob: poll returned HTTP %d", resp.StatusCode))
 		} else {
 			t.state.recordOK()
 		}
@@ -190,7 +190,7 @@ func NewClient(c Config) (*Session, error) {
 	opts := clientOptionsFromConfig(c, health)
 	cli, err := client.New(&opts)
 	if err != nil {
-		return nil, fmt.Errorf("oob: 创建 Interactsh 客户端失败: %w", err)
+		return nil, fmt.Errorf("oob: Failed to create Interactsh client: %w", err)
 	}
 	return &Session{client: cli, health: health}, nil
 }
@@ -216,7 +216,7 @@ type Interaction struct {
 // Polling runs until StopPolling is called; duration is the poll interval.
 func (s *Session) StartPolling(interval time.Duration, cb func(Interaction)) error {
 	if s == nil || s.client == nil {
-		return fmt.Errorf("oob: 会话未初始化")
+		return fmt.Errorf("oob: session not initialized")
 	}
 	return s.client.StartPolling(interval, func(i *server.Interaction) {
 		cb(Interaction{
@@ -233,7 +233,7 @@ func (s *Session) StartPolling(interval time.Duration, cb func(Interaction)) err
 // failure occurred, and when the last successful poll completed.
 func (s *Session) Health() (int64, error, time.Time, time.Time) {
 	if s == nil || s.client == nil {
-		return 0, fmt.Errorf("oob: 会话未初始化"), time.Time{}, time.Time{}
+		return 0, fmt.Errorf("oob: session not initialized"), time.Time{}, time.Time{}
 	}
 	if s.health == nil {
 		return 0, nil, time.Time{}, time.Time{}

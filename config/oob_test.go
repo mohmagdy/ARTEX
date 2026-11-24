@@ -7,17 +7,17 @@ import (
 	"testing"
 )
 
-// 票据 01：OOB 配置接线测试。默认启用+公共服务；可配自建地址与 token；
-// 启用但地址为空且用户显式写了 oob 块 → 明确失败（不静默回退）。
+// 票据 01：OOB 配置接线Test。默认启用+公共Service；可配Custom地址与 token；
+// 启用但地址为Empty且用户显式Write了 oob 块 → 明确Failed（不静默回退）。
 
 func TestOOBOptionsDefaults(t *testing.T) {
 	t.Setenv("ARTEX_CONFIG", filepath.Join(t.TempDir(), "absent.json"))
 	r := OOBOptions().Resolve()
 	if !r.Enabled {
-		t.Fatal("默认应启用 OOB")
+		t.Fatal("OOB should be enabled by default")
 	}
 	if r.ServerURL == "" || !strings.Contains(r.ServerURL, "oast.") {
-		t.Fatalf("默认应为公共服务: %q", r.ServerURL)
+		t.Fatalf("默认应为公共Service: %q", r.ServerURL)
 	}
 }
 
@@ -30,7 +30,7 @@ func TestOOBOptionsSelfHosted(t *testing.T) {
 	t.Setenv("ARTEX_CONFIG", cfgPath)
 	r := OOBOptions().Resolve()
 	if !r.Enabled || r.ServerURL != "https://oob.example.com" || r.Token != "tok" {
-		t.Fatalf("自建配置未生效: %+v", r)
+		t.Fatalf("Self-built config not applied: %+v", r)
 	}
 }
 
@@ -42,7 +42,7 @@ func TestOOBOptionsDisabled(t *testing.T) {
 	}
 	t.Setenv("ARTEX_CONFIG", cfgPath)
 	if r := OOBOptions().Resolve(); r.Enabled {
-		t.Fatal("enabled:false 应关闭 OOB")
+		t.Fatal("enabled:false should disable OOB")
 	}
 }
 
@@ -55,10 +55,10 @@ func TestOOBOptionsExplicitEmptyServerDoesNotFallBack(t *testing.T) {
 	t.Setenv("ARTEX_CONFIG", cfgPath)
 	r := OOBOptions().Resolve()
 	if !r.Enabled {
-		t.Fatal("显式 enabled:true 应保持启用")
+		t.Fatal("Explicit enabled:true should keep enabled")
 	}
 	if r.ServerURL != "" {
-		t.Fatalf("显式空 server_url 不得静默回退公共服务: %q", r.ServerURL)
+		t.Fatalf("显式Empty server_url 不得静默回退公共Service: %q", r.ServerURL)
 	}
 }
 
@@ -70,6 +70,6 @@ func TestOOBOptionsExplicitEmptyBlockDoesNotFallBack(t *testing.T) {
 	}
 	t.Setenv("ARTEX_CONFIG", cfgPath)
 	if r := OOBOptions().Resolve(); r.ServerURL != "" {
-		t.Fatalf("显式 oob 块缺少 server_url 不得静默回退公共服务: %q", r.ServerURL)
+		t.Fatalf("显式 oob 块缺少 server_url 不得静默回退公共Service: %q", r.ServerURL)
 	}
 }

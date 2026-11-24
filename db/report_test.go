@@ -12,7 +12,7 @@ func TestListTaskReportFindingsOnlyConfirmedAndOrdered(t *testing.T) {
 	}
 	defer d.Close()
 
-	task, err := d.CreateTask("报告查询测试", "目标", nil, 0, 0)
+	task, err := d.CreateTask("Report query test", "Target", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,22 +21,22 @@ func TestListTaskReportFindingsOnlyConfirmedAndOrdered(t *testing.T) {
 	ctx := t.Context()
 
 	low, err := es.RecordFinding(ctx, RecordFindingInput{
-		TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "信息泄露", Name: "低危漏洞",
-		Severity: "low", Summary: "工作摘要", Evidence: "poc",
-		Description: "交付描述", Impact: "影响", Remediation: "修复", Session: "测试账号 A",
+		TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "Info泄露", Name: "LowVulnerability",
+		Severity: "low", Summary: "Work summary", Evidence: "poc",
+		Description: "Delivery description", Impact: "Impact", Remediation: "Remediate", Session: "Test account A",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	critical, err := es.RecordFinding(ctx, RecordFindingInput{
-		TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "SQL注入", Name: "高危漏洞",
-		Severity: "critical", Summary: "工作摘要", Description: "临界描述",
+		TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "SQL injection", Name: "HighVulnerability",
+		Severity: "critical", Summary: "Work summary", Description: "Critical description",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	pending, err := es.RecordFinding(ctx, RecordFindingInput{
-		TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "XSS", Severity: "high", Summary: "未确认",
+		TaskID: task.ID, ExplorationID: task.ExplorationID, VulnClass: "XSS", Severity: "high", Summary: "Unconfirmed",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -58,8 +58,8 @@ func TestListTaskReportFindingsOnlyConfirmedAndOrdered(t *testing.T) {
 	}
 	err = d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		return AddFindingTrafficTx(tx, critical.FindingID, []PreparedTrafficEvidence{
-			{Ref: TrafficRef{TrafficID: "t-proof", Role: "proof", Note: "证明"}, Snapshot: mkSnapshot("t-proof", "https://a/2", "GET /2 HTTP/1.1\nHost: a")},
-			{Ref: TrafficRef{TrafficID: "t-base", Role: "baseline", Note: "对照"}, Snapshot: mkSnapshot("t-base", "https://a/1", "GET /1 HTTP/1.1\nHost: a")},
+			{Ref: TrafficRef{TrafficID: "t-proof", Role: "proof", Note: "Verify"}, Snapshot: mkSnapshot("t-proof", "https://a/2", "GET /2 HTTP/1.1\nHost: a")},
+			{Ref: TrafficRef{TrafficID: "t-base", Role: "baseline", Note: "Compare"}, Snapshot: mkSnapshot("t-base", "https://a/1", "GET /1 HTTP/1.1\nHost: a")},
 		})
 	})
 	if err != nil {
@@ -79,7 +79,7 @@ func TestListTaskReportFindingsOnlyConfirmedAndOrdered(t *testing.T) {
 	if out[1].ID == pending.FindingID {
 		t.Fatal("pending finding leaked into the report")
 	}
-	if got := out[1].Sections; got.Description != "交付描述" || got.Impact != "影响" || got.Remediation != "修复" || got.Session != "测试账号 A" {
+	if got := out[1].Sections; got.Description != "Delivery description" || got.Impact != "Impact" || got.Remediation != "Remediate" || got.Session != "Test account A" {
 		t.Fatalf("report sections not loaded: %+v", got)
 	}
 	if len(out[0].TrafficBindings) != 2 {

@@ -13,27 +13,27 @@ import (
 	"github.com/Autumn-27/artex/notify"
 )
 
-// 本文件是 IM 推送的渠道配置与事件层。投递任务的领取与状态流转见
+// 本Text件是 IM 推送的渠道配置与事件层。投递Assign务的领取与Status流转见
 // db/notification_delivery.go。
 //
-// 两条不变量，改这个文件时务必保持：
+// 两条不变量，改这个Text件时务必保持：
 //
-//  1. 写漏洞的事务(RecordFindingTx)只调用 InsertNotificationEventTx 做一次盲插，
-//     不读任何通知相关的表、不做过滤匹配。任何在这里引入的读操作都可能因为
-//     用户配错的过滤条件而污染甚至中止漏洞写入事务。
-//  2. 过滤匹配永不报错：配置畸形一律按「命中」处理(见 notify.Match)。宁可多推，
+//  1. WriteVulnerability的事务(RecordFindingTx)只调用 InsertNotificationEventTx 做一次盲插，
+//     不读Assign何通知相关的表、不做过滤匹配。Assign何在这里引入的读操作都可能因为
+//     用户配错的过滤条件而污染甚至Middle止VulnerabilityWrite事务。
+//  2. 过滤匹配永不报错：配置畸形一律按「命Middle」处理(见 notify.Match)。宁可多推，
 //     不可漏推。
 
 // ErrNotificationChannelNotFound 渠道不存在。
-var ErrNotificationChannelNotFound = errors.New("通知渠道不存在")
+var ErrNotificationChannelNotFound = errors.New("Notification channel missing")
 
-// 投递状态。
+// 投递Status。
 const (
 	NotifyStatePending = "pending" // 待发
 	NotifyStateSending = "sending" // 已被某个 dispatcher 领取，租约未到期
 	NotifyStateSent    = "sent"    // 已送达
-	NotifyStateFailed  = "failed"  // 重试耗尽或永久失败，可手动重发
-	NotifyStateSkipped = "skipped" // 渠道已停用，不再发送
+	NotifyStateFailed  = "failed"  // Retry耗尽或永久Failed，可Manual重发
+	NotifyStateSkipped = "skipped" // Channel deactivated，不再发送
 )
 
 // 推送模式。
@@ -49,7 +49,7 @@ func ValidNotifyMode(m string) bool {
 }
 
 // NotificationChannel 是一个渠道实例配置。Config 与 Filter 保持原始 JSON，
-// 解析交给 notify 包——db 层不理解它们的字段含义。
+// 解析交给 notify 包——db 层不理解它们的Word段含义。
 type NotificationChannel struct {
 	ID     int64           `json:"id"`
 	Name   string          `json:"name"`
@@ -57,15 +57,15 @@ type NotificationChannel struct {
 	Mode   string          `json:"mode"`
 	Config json.RawMessage `json:"config"`
 	Filter json.RawMessage `json:"filter"`
-	// Enabled 用指针是为了区分「没传这个字段」与「显式传 false」——
-	// 前端开关控件只提交被改动的字段。
+	// Enabled 用指针是为了区分「没传这个Word段」与「显式传 false」——
+	// 前端开关控件只提交被改动的Word段。
 	Enabled    *bool     `json:"enabled,omitempty"`
 	RatePerMin int       `json:"rate_per_min"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
-// IsEnabled 返回渠道是否启用；Enabled 为 nil（未加载）时按启用处理。
+// IsEnabled 返回渠道是No启用；Enabled 为 nil（未加载）时按启用处理。
 func (c *NotificationChannel) IsEnabled() bool { return c.Enabled == nil || *c.Enabled }
 
 // NotificationEvent 是一条事件事实。
@@ -119,26 +119,26 @@ func (d *DB) NotificationChannelByID(ctx context.Context, id int64) (*Notificati
 	return c, err
 }
 
-// SaveNotificationChannel 新建或更新一个渠道。
+// SaveNotificationChannel New或更新一个渠道。
 //
-// 更新时只覆盖调用方显式给出的字段（非 nil / 非空），这样前端可以提交局部
-// 修改的抽屉表单，而不必回传 config 里那些它没展示的字段——回传反而会造成
+// 更新时只覆盖调用方显式给出的Word段（非 nil / 非Empty），这样前端可以提交局部
+// 修改的抽屉表单，而不必回传 config 里那些它没展示的Word段——回传反而Will造成
 // 「掩码值把真实密钥覆盖掉」的事故。
 func (d *DB) SaveNotificationChannel(ctx context.Context, c *NotificationChannel) (int64, error) {
 	if c.Mode == "" {
 		c.Mode = NotifyModeRealtime
 	}
-	// 这里刻意**不**对 0 做任何加工：0 是合法配置，含义是「不限流」。
+	// 这里刻意**不**对 0 做Assign何加工：0 是合法配置，含义是「Unthrottled」。
 	//
-	// 曾经写成 `if c.RatePerMin <= 0 { c.RatePerMin = 默认值 }`，本意是「未指定时
-	// 给个安全默认」，但那把「显式设成 0」也一起吞掉了——文档、UI 提示与
-	// takeTokens 都把 0 解释为不限流，唯独这里悄悄改成 20（钉钉/企微/Telegram）
-	// 或 100（飞书），操作者以为放开了限流、实际被 20/分钟卡着且没有任何提示。
+	// 曾经Write成 `if c.RatePerMin <= 0 { c.RatePerMin = default }`，本意是「未指定时
+	// 给个安全默认」，但那把「显式设成 0」也一起吞掉了——Text档、UI Prompt与
+	// takeTokens 都把 0 解释为Unthrottled，唯独这里悄悄改成 20（钉钉/企微/Telegram）
+	// 或 100（飞书），操作者以为放开了Rate Limit、实际被 20/分钟卡着且没有Assign何Prompt。
 	//
-	// 「未指定」与「显式 0」的区别只有调用方知道（请求体里字段缺省 vs 明确传 0），
-	// 所以默认值由 server 层在字段缺省时填，见 notifyCreateChannel。
+	// 「未指定」与「显式 0」的区别只有调用方知道（请求体里Word段缺省 vs 明确传 0），
+	// 所以默认值由 server 层在Word段缺省时填，见 notifyCreateChannel。
 	if c.RatePerMin < 0 {
-		return 0, errors.New("限流值不能为负")
+		return 0, errors.New("Rate limit value cannot be negative")
 	}
 	if c.Config == nil {
 		c.Config = json.RawMessage(`{}`)
@@ -170,8 +170,8 @@ WHERE id=$1`,
 
 // SetNotificationChannelEnabled 切换启停。
 //
-// 停用一个渠道时，把它尚未发出的投递一并标记为 skipped：否则重新启用后
-// 会突然收到一批「停用期间积压」的旧漏洞，时效已失且容易误判为新增。
+// 停用一个渠道时，把它尚未发出的投递一并标记为 skipped：No则重新启用后
+// Will突然收到一批「停用期间积压」的旧Vulnerability，时效已失且容易误判为新增。
 func (d *DB) SetNotificationChannelEnabled(ctx context.Context, id int64, enabled bool) error {
 	return d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE notification_channels SET updated_at=now(), enabled=$2 WHERE id=$1`, id, enabled)
@@ -184,7 +184,7 @@ func (d *DB) SetNotificationChannelEnabled(ctx context.Context, id int64, enable
 		if !enabled {
 			if _, err := tx.ExecContext(ctx, `UPDATE notification_deliveries SET state=$2, last_error=$3
 WHERE channel_id=$1 AND state IN ($4,$5)`,
-				id, NotifyStateSkipped, "渠道已停用", NotifyStatePending, NotifyStateSending); err != nil {
+				id, NotifyStateSkipped, "Channel deactivated", NotifyStatePending, NotifyStateSending); err != nil {
 				return err
 			}
 		}
@@ -192,7 +192,7 @@ WHERE channel_id=$1 AND state IN ($4,$5)`,
 	})
 }
 
-// DeleteNotificationChannel 删除渠道。其投递历史随外键级联删除
+// DeleteNotificationChannel 删除渠道。其投递历史随外键Cascade delete
 // （渠道配置都没了，历史无从解读）。
 func (d *DB) DeleteNotificationChannel(ctx context.Context, id int64) error {
 	res, err := d.ExecContext(ctx, `DELETE FROM notification_channels WHERE id=$1`, id)
@@ -205,30 +205,30 @@ func (d *DB) DeleteNotificationChannel(ctx context.Context, id int64) error {
 	return nil
 }
 
-// RecordNotificationEventTx 在调用方的事务里**尽力**写入一条推送事件。
+// RecordNotificationEventTx 在调用方的事务里**尽力**Write一条推送事件。
 //
-// 这是漏洞写入路径上唯一的通知相关改动：一次 INSERT，不读任何表、不认识渠道、
-// 不跑过滤。事务提交即保证「漏洞落库」与「推送任务存在」原子一致，
+// 这是VulnerabilityWrite路径上唯一的通知相关改动：一次 INSERT，不读Assign何表、不认识渠道、
+// 不跑过滤。事务提交即保证「Vulnerability落库」与「推送Assign务存在」原子一致，
 // 不存在提交成功却没入队、消息永久丢失的窗口。
 //
-// 保存点明确限定可回滚的通知写入范围。通知失败会记录日志并返回 false，
-// 调用方仍可提交漏洞本身；通知属于尽力投递，不能使漏洞记录丢失。
+// 保存点明确限定可回滚的通知Write范围。通知FailedWill记录日志并返回 false，
+// 调用方仍可提交Vulnerability本身；通知属于尽力投递，不能使Vulnerability记录丢失。
 func RecordNotificationEventTx(ctx context.Context, tx *sql.Tx, kind string, findingID int64, snap notify.Snapshot) bool {
 	raw, err := json.Marshal(snap)
 	if err != nil {
-		log.Printf("[notify] 序列化推送事件失败 finding=%d: %v", findingID, err)
+		log.Printf("[notify] Failed to serialize and push event finding=%d: %v", findingID, err)
 		return false
 	}
 	if _, err := tx.ExecContext(ctx, `SAVEPOINT notify_event`); err != nil {
-		log.Printf("[notify] 建立保存点失败 finding=%d: %v", findingID, err)
+		log.Printf("[notify] Failed to create savepoint finding=%d: %v", findingID, err)
 		return false
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO notification_events(kind,finding_id,snapshot) VALUES($1,$2,$3)`,
 		kind, findingID, string(raw)); err != nil {
-		log.Printf("[notify] 写入推送事件失败 finding=%d（漏洞记录不受影响）: %v", findingID, err)
-		// 回滚到保存点，把事务从 aborted 状态里救回来。
+		log.Printf("[notify] push event write failed finding=%d (vuln record unaffected): %v", findingID, err)
+		// 回滚到保存点，把事务从 aborted Status里救回来。
 		if _, rbErr := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT notify_event`); rbErr != nil {
-			log.Printf("[notify] 回滚到保存点失败 finding=%d: %v", findingID, rbErr)
+			log.Printf("[notify] Failed to rollback to savepoint finding=%d: %v", findingID, rbErr)
 		}
 		return false
 	}
@@ -237,12 +237,12 @@ func RecordNotificationEventTx(ctx context.Context, tx *sql.Tx, kind string, fin
 	return true
 }
 
-// AddNotificationEvent 是 InsertNotificationEventTx 的独立事务版本，供不在
-// 既有事务里的调用点使用（如渠道的「发送测试消息」，它没有真实 finding）。
+// AddNotificationEvent 是 InsertNotificationEventTx 的独立事务Version，供不在
+// 既有事务里的调用点使用（如渠道的「发送Test消息」，它没有真实 finding）。
 func (d *DB) AddNotificationEvent(ctx context.Context, kind string, findingID int64, snap notify.Snapshot) (int64, error) {
 	raw, err := json.Marshal(snap)
 	if err != nil {
-		return 0, fmt.Errorf("序列化通知事件快照失败: %w", err)
+		return 0, fmt.Errorf("Failed to serialize notification event snapshot: %w", err)
 	}
 	var id int64
 	err = d.QueryRowContext(ctx, `INSERT INTO notification_events(kind,finding_id,snapshot) VALUES($1,$2,$3) RETURNING id`,
@@ -250,16 +250,16 @@ func (d *DB) AddNotificationEvent(ctx context.Context, kind string, findingID in
 	return id, err
 }
 
-// FanOutPendingEvents 把尚未分派的漏洞事件按当前启用的渠道展开成投递任务，
-// 返回本轮处理的事件数与新建的投递数。
+// FanOutPendingEvents 把尚未分派的Vulnerability事件按当前启用的渠道展开成投递Assign务，
+// 返回本轮处理的事件数与New的投递数。
 //
-// 整轮操作在一个 IMMEDIATE 事务中领取和标记事件，避免重复分派。
+// 整轮操作在一个 IMMEDIATE 事务Middle领取和标记事件，避免Duplicate分派。
 //
-// 过滤匹配刻意放在 Go 侧而非 SQL：渠道的过滤条件是一组可选字段的 JSON，
-// 用 SQL 表达六种组合的匹配会让查询难以维护，而渠道数量是「人手配的几条」，
+// 过滤匹配刻意放在 Go 侧而非 SQL：渠道的过滤条件是一组可选Word段的 JSON，
+// 用 SQL 表达六种组合的匹配Will让查询难以维护，而渠道数量是「人手配的几条」，
 // 全量加载后在内存里逐条比对更快也更好测。
 //
-// 未命中任何渠道的事件同样会被标记 fanned_out ——否则它会永远留在待分派集合里，
+// 未命MiddleAssign何渠道的事件同样Will被标记 fanned_out ——No则它Will永远留在待分派集合里，
 // 每个 tick 被重扫一遍。
 func (d *DB) FanOutPendingEvents(ctx context.Context, limit int) (eventCount, deliveryCount int, err error) {
 	if limit <= 0 {
@@ -291,11 +291,11 @@ WHERE NOT fanned_out ORDER BY id  LIMIT $1`, limit)
 			return 0, 0, err
 		}
 		var snap notify.Snapshot
-		// 快照是我们自己写的，理论上必定可解析；解析失败不阻断投递流程，
-		// 但这条事件会因字段全空而被所有带过滤条件的渠道跳过——宁可少推一条
-		// 也不让一个坏行卡死整个队列。
+		// 快照是我们自己Write的，理论上必定可解析；解析Failed不阻断投递流程，
+		// 但这条事件Will因Word段全Empty而被所有带过滤条件的渠道跳过——宁可少推一条
+		// 也不让一个坏Line卡死整个队列。
 		_ = json.Unmarshal(ev.Snapshot, &snap)
-		// kind 以行内值为准：快照里那份是渲染用的副本，可能被旧版本写过。
+		// kind 以Line内值为准：快照里那份是渲染用的副本，可能被旧VersionWrite过。
 		snap.Kind = ev.Kind
 		events = append(events, ev)
 		parsedSnaps = append(parsedSnaps, snap)
@@ -335,7 +335,7 @@ WHERE NOT fanned_out ORDER BY id  LIMIT $1`, limit)
 		}
 	}
 
-	// 标记本轮事件已分派。未命中任何渠道的事件也一起标记（见函数注释）。
+	// 标记本轮事件已分派。未命MiddleAssign何渠道的事件也一起标记（见函数注释）。
 	ids := make([]string, 0, len(events))
 	markArgs := make([]any, 0, len(events))
 	for _, ev := range events {
@@ -348,8 +348,8 @@ WHERE NOT fanned_out ORDER BY id  LIMIT $1`, limit)
 	return len(events), len(toInsert), tx.Commit()
 }
 
-// listEnabledNotificationChannelsTx 在事务里取启用中的渠道。数量很少，
-// 不做分页也不加缓存——缓存会引入「改了配置何时生效」这个额外的时序问题。
+// listEnabledNotificationChannelsTx 在事务里取启用Middle的渠道。数量很少，
+// 不做分页也不加缓存——缓存Will引入「改了配置何时生效」这个额外的时序问题。
 func listEnabledNotificationChannelsTx(ctx context.Context, tx *sql.Tx) ([]*NotificationChannel, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id, name, kind, config, mode, filter, rate_per_min
 FROM notification_channels WHERE enabled ORDER BY id`)
@@ -368,11 +368,11 @@ FROM notification_channels WHERE enabled ORDER BY id`)
 	return out, rows.Err()
 }
 
-// NotificationAssetNames 把资产 id 解析成简短展示名，供推送消息使用。
+// NotificationAssetNames 把Asset id 解析成简短展示名，供推送消息使用。
 //
 // 返回顺序与入参一致、长度可能小于入参（不存在的 id 被跳过）。保持入参顺序是
-// 为了让同一条漏洞的消息在多次投递里资产顺序稳定——否则重试后收到的消息里
-// 资产次序变了，会被误读成「资产变了」。
+// 为了让同一条Vulnerability的消息在多次投递里Asset顺序稳定——No则Retry后收到的消息里
+// Asset次序变了，Will被误读成「Asset变了」。
 func (d *DB) NotificationAssetNames(ctx context.Context, ids []int64) ([]string, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -413,9 +413,9 @@ func (d *DB) NotificationAssetNames(ctx context.Context, ids []int64) ([]string,
 	return out, nil
 }
 
-// assetDisplayName 按资产类型挑选最具辨识度的标识。
-// 兜底返回空串，由调用方决定怎么呈现「名字取不到的资产」——本函数不臆造占位符，
-// 否则「资产#42」这种噪音会混进推送消息里，读者还以为是真实域名。
+// assetDisplayName 按asset type挑选最具辨识度的标识。
+// 兜底返回Empty串，由调用方决定怎么呈现「名Word取不到的Asset」——本函数不臆造Placeholder符，
+// No则「Asset#42」这种噪音Will混进推送消息里，读者还以为是真实Domain。
 func assetDisplayName(typ, domain, ip, url, appName, bundleID string) string {
 	pick := func(vals ...string) string {
 		for _, v := range vals {
@@ -439,17 +439,17 @@ func assetDisplayName(typ, domain, ip, url, appName, bundleID string) string {
 	}
 }
 
-// SetFindingStatusWithNotify 更新漏洞处置状态，并在同一事务里登记一条状态变更
+// SetFindingStatusWithNotify 更新Vulnerability处置Status，并在同一事务里登记一条Status变更
 // 推送事件。
 //
-// 返回 from=变更前的状态；found=漏洞是否存在；notified=事件是否登记成功。
+// 返回 from=变更前的Status；found=Vulnerability是No存在；notified=事件是No登记成功。
 //
-// 三条刻意的行为：
-//   - 状态未实际变化时不登记事件。前端抽屉重复提交同一个值、或自动化脚本
+// 三条刻意的Line为：
+//   - Status未实际变化时不登记事件。前端抽屉Duplicate提交同一个值、或自动化脚本
 //     幂等重放，都不该产出推送噪音。
-//   - 漏洞不存在时返回 found=false 且不做任何写入，由调用方翻译成 404。
-//   - 事件登记失败不影响状态更新（见 RecordNotificationEventTx 的保存点说明），
-//     所以 notified=false 时状态已经改成功了，调用方不应因此报错。
+//   - Vulnerability not found时返回 found=false 且不做Assign何Write，由调用方翻译成 404。
+//   - 事件登记Failed不ImpactStatus更新（见 RecordNotificationEventTx 的保存点说明），
+//     所以 notified=false 时Status已经改成功了，调用方不应因此报错。
 func (d *DB) SetFindingStatusWithNotify(ctx context.Context, id int64, status string) (from string, found bool, notified bool, err error) {
 	err = d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		var txErr error
@@ -459,16 +459,16 @@ func (d *DB) SetFindingStatusWithNotify(ctx context.Context, id int64, status st
 	return from, found, notified, err
 }
 
-// SetFindingStatusTx 在**调用方的事务**内更新漏洞状态并登记状态变更推送事件。
+// SetFindingStatusTx 在**调用方的事务**内更新VulnerabilityStatus并登记Status变更推送事件。
 //
-// 抽成事务级函数是为了让所有改状态的路径共用同一套语义——此前只有
-// patchFinding 走带通知的版本，而**复测结论为「已修复」时**（finding_retests
-// 里那条 `UPDATE findings SET status=...`）是直接写库的，于是配了
-// `on_status_change` 的渠道对这类状态流转完全收不到推送：界面上状态悄悄变了，
+// 抽成事务级函数是为了让所有改Status的路径共用同一套语义——此前只有
+// patchFinding 走带通知的Version，而**复测Conclusion为「Fixed」时**（finding_retests
+// 里那条 `UPDATE findings SET status=...`）是直接Write库的，于是配了
+// `on_status_change` 的渠道对这类Status流转完全收不到推送：Boundary面上Status悄悄变了，
 // 运维要到打开平台才发现。
 //
-// 返回 from=变更前状态、found=漏洞是否存在、changed=状态是否真的变了、
-// notified=事件是否登记成功（登记失败不影响状态更新，见 RecordNotificationEventTx）。
+// 返回 from=变更前Status、found=Vulnerability是No存在、changed=Status是No真的变了、
+// notified=事件是No登记成功（登记Failed不ImpactStatus更新，见 RecordNotificationEventTx）。
 func SetFindingStatusTx(ctx context.Context, tx *sql.Tx, id int64, status string) (from string, found bool, changed bool, notified bool, err error) {
 	var (
 		vulnclass, name, severity, summary string
@@ -486,7 +486,7 @@ FROM findings WHERE id=$1 `, id).
 	}
 	found = true
 	if from == status {
-		// 状态没有真的变化就不登记事件：重复提交同一个值、幂等重放都不该
+		// Status没有真的变化就不登记事件：Duplicate提交同一个值、幂等重放都不该
 		// 产生推送噪音。
 		return from, true, false, false, nil
 	}
@@ -522,7 +522,7 @@ type NotificationStats struct {
 
 // NotificationStatsSnapshot 汇总通知系统的健康度。
 // BacklogAgeMS 是「推送是不是卡住了」最直接的指标——比 pending 计数有用得多，
-// 因为积压 3 条和积压 3 条的差别可以是从 3 秒到 3 小时。
+// 因为积压 3 items和积压 3 items的差别可以是从 3 秒到 3 小时。
 func (d *DB) NotificationStatsSnapshot(ctx context.Context) (*NotificationStats, error) {
 	var s NotificationStats
 	if err := d.QueryRowContext(ctx, `SELECT

@@ -57,8 +57,8 @@ func (s *Server) setVision(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) visionTool() actool.CoreTool {
 	return actool.Build(actool.Spec{
-		Name: "analyze_image", Description: "使用独立视觉模型读取当前运行目录中的 PNG/JPEG（<=5MiB）。只返回文字摘要；不上传到主模型历史。需在 LLM 配置中绑定视觉模型。",
-		Schema: objSchema(map[string]any{"image_path": strParam("当前运行目录内的图片路径"), "question": strParam("需要识别的页面或图片信息")}, "image_path", "question"),
+		Name: "analyze_image", Description: "Use an independent vision model to read PNG/JPEG files in the current working directory (<=5MiB). Return only text summaries; do not upload to the main model's history. Must bind a vision model in the LLM configuration.",
+		Schema: objSchema(map[string]any{"image_path": strParam("Image paths within current working directory"), "question": strParam("Page or image info to identify")}, "image_path", "question"),
 		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
 			return permission.AskUser("send this image to the configured vision model?")
 		},
@@ -72,11 +72,11 @@ func (s *Server) visionTool() actool.CoreTool {
 			}
 			id := s.visionProfileID()
 			if id <= 0 {
-				return actool.Errorf("未绑定视觉模型，请在系统 → LLM 配置中选择"), nil
+				return actool.Errorf("Visual model not bound; select in System → LLM Configuration"), nil
 			}
 			cfg, ok := s.loadProfileConfig(id)
 			if !ok {
-				return actool.Errorf("视觉模型配置不可用"), nil
+				return actool.Errorf("Vision model configuration unavailable"), nil
 			}
 			path := a.Path
 			if filepath.IsAbs(path) {

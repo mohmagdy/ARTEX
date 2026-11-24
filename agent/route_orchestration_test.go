@@ -14,9 +14,9 @@ import (
 	"github.com/Autumn-27/norma/llm"
 )
 
-// 票 02：主 planner/worker 编排入口的确定性测试。模型替身只发出固定工具调用，
-// OOB 服务用 fakeSession；这里证明路线创建、带外事实、信息增量续探与停止条件
-// 能在真实 Plan/Execute 路径上协同，不证明真实模型效果或真实目标检出率。
+// 票 02：主 planner/worker 编排入口的确定性Test。模型替身只发出固定工具调用，
+// OOB Service用 fakeSession；这里Verify路线Create、带外事实、Info增量续探与停止条件
+// 能在真实 Plan/Execute 路径上协同，不Verify真实模型效果或真实Target检出率。
 
 type scriptedTurn struct {
 	events []llm.StreamEvent
@@ -108,7 +108,7 @@ func routeIntentPayload(t *testing.T, ts *db.ExplorationStore, id int64) map[str
 	t.Helper()
 	n, err := ts.GetNode(id)
 	if err != nil || n == nil {
-		t.Fatalf("读取意图 %d 失败: %v", id, err)
+		t.Fatalf("读取Intent %d Failed: %v", id, err)
 	}
 	var p map[string]any
 	if err := json.Unmarshal(n.Payload, &p); err != nil {
@@ -121,11 +121,11 @@ func oobFactFrom(t *testing.T, ts *db.ExplorationStore, intentID int64) (int64, 
 	t.Helper()
 	ids, err := ts.FactsYielded(intentID)
 	if err != nil || len(ids) == 0 {
-		t.Fatalf("意图 %d 未产生 OOB 事实: %v %v", intentID, ids, err)
+		t.Fatalf("Intent %d 未产生 OOB 事实: %v %v", intentID, ids, err)
 	}
 	n, err := ts.GetNode(ids[0])
 	if err != nil || n == nil {
-		t.Fatalf("读取 OOB 事实 %d 失败: %v", ids[0], err)
+		t.Fatalf("读取 OOB 事实 %d Failed: %v", ids[0], err)
 	}
 	var p map[string]any
 	if err := json.Unmarshal(n.Payload, &p); err != nil {
@@ -158,27 +158,27 @@ func TestRouteOrchestrationOOBEvidenceContinuesOnceThenStops(t *testing.T) {
 		"remaining":     []string{"dns gadget"},
 	}
 	provider.add(toolTurn("p1", "add_intent", map[string]any{
-		"summary": "验证自定义反序列化入口",
+		"summary": "Validate custom deserialization entry",
 		"route":   route,
 	})...)
-	provider.add(textTurn("路线已创建")...)
+	provider.add(textTurn("Route created")...)
 
 	planner := NewPlanner(provider, "test-model", workDir, nil, 0, 6)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
-		t.Fatalf("planner 第一轮失败: %v", err)
+		t.Fatalf("planner First roundFailed: %v", err)
 	}
 	intents, err := ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 1 {
-		t.Fatalf("第一轮应创建一条路线意图: %v %v", intents, err)
+		t.Fatalf("First round应Create一条路线Intent: %v %v", intents, err)
 	}
 	firstIntent := intents[0]
 	if p := routeIntentPayload(t, ts, firstIntent.ID); p["route"] == nil {
-		t.Fatalf("路线未落库: %+v", p)
+		t.Fatalf("Route not persisted: %+v", p)
 	}
 
 	provider.add(toolTurn("w1", "oob_generate", map[string]any{"count": 1})...)
 	provider.add(toolTurn("w2", "oob_poll", map[string]any{"wait": 1})...)
-	provider.add(textTurn("收到带外回调，已记录事实")...)
+	provider.add(textTurn("Received out-of-band callback; fact recorded")...)
 	session := &fakeSession{url: "nonce.example.test"}
 	session.interactions = []OOBInteraction{{Protocol: "dns", UniqueID: "probe-1", Remote: "198.51.100.9"}}
 	worker := NewWorker(provider, "test-model", workDir, nil, 0, 6)
@@ -188,20 +188,20 @@ func TestRouteOrchestrationOOBEvidenceContinuesOnceThenStops(t *testing.T) {
 		return session, func() { sessionCleanups++ }, nil
 	})
 	if _, _, err := worker.Execute(t.Context(), "worker-1", task.ID, nil, ts, firstIntent, nil, nil, nil, nil); err != nil {
-		t.Fatalf("worker 执行失败: %v", err)
+		t.Fatalf("worker 执LineFailed: %v", err)
 	}
 	if got := len(session.generated); got != 1 {
-		t.Fatalf("worker 应生成一次 OOB 地址，got %d", got)
+		t.Fatalf("Worker should generate one OOB address, got %d", got)
 	}
 	if sessionCreates != 1 || sessionCleanups != 1 {
-		t.Fatalf("每个 worker run 应创建并清理一次 OOB 会话，got create=%d cleanup=%d", sessionCreates, sessionCleanups)
+		t.Fatalf("Each worker run should create and clean up one OOB session, got create=%d cleanup=%d", sessionCreates, sessionCleanups)
 	}
 	if err := ts.SetIntentState(firstIntent.ID, "done"); err != nil {
 		t.Fatal(err)
 	}
 	oobFactID, oobPayload := oobFactFrom(t, ts, firstIntent.ID)
 	if oobPayload["outcome"] != "progress" {
-		t.Fatalf("回调事实应为 progress: %+v", oobPayload)
+		t.Fatalf("Callback fact should be progress: %+v", oobPayload)
 	}
 
 	continuedRoute := map[string]any{
@@ -210,41 +210,41 @@ func TestRouteOrchestrationOOBEvidenceContinuesOnceThenStops(t *testing.T) {
 		"component":     "CUSTOM-PARSER",
 		"parameter":     "payload",
 		"prerequisites": []string{"user-controlled payload reaches parser"},
-		"hypothesis":    "回连已确认，继续升级到命令执行",
+		"hypothesis":    "回连Confirmed，继续Upgrade到Command execution",
 		"next_step":     "deliver HTTP gadget and request internal content",
 		"tested":        []string{"baseline", "dns-gadget"},
 		"remaining":     []string{"http gadget"},
 	}
 	provider.add(toolTurn("p2", "add_intent", map[string]any{
-		"summary":    "用 OOB 事实续探反序列化危害",
+		"summary":    "Use OOB facts to continue probing deserialization risks",
 		"parent_ids": []int64{oobFactID},
 		"route":      continuedRoute,
 	})...)
-	provider.add(textTurn("已续探一次")...)
+	provider.add(textTurn("Resumed once")...)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
-		t.Fatalf("planner 第二轮失败: %v", err)
+		t.Fatalf("planner 第二轮Failed: %v", err)
 	}
 	intents, err = ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 2 {
-		t.Fatalf("OOB 新事实应允许一次续探，意图数=%d err=%v", len(intents), err)
+		t.Fatalf("OOB 新事实应允许一次续探，Intent数=%d err=%v", len(intents), err)
 	}
 	secondID := intents[0].ID
 	if secondID == firstIntent.ID {
-		t.Fatalf("第二轮应创建新的续探意图")
+		t.Fatalf("第二轮应Create新的续探Intent")
 	}
 	second := intents[0]
 	provider.add(toolTurn("w3", "oob_poll", map[string]any{"wait": 1})...)
-	provider.add(textTurn("续探已执行并按证据停止")...)
+	provider.add(textTurn("Continue probe with evidence-based stop")...)
 	continuedSession := &fakeSession{url: "nonce.example.test"}
 	worker2 := NewWorker(provider, "test-model", workDir, nil, 0, 6)
 	worker2.SetOOBSessionFactory(func() (oobSession, func(), error) {
 		return continuedSession, func() {}, nil
 	})
 	if _, _, err := worker2.Execute(t.Context(), "worker-2", task.ID, nil, ts, second, nil, nil, nil, nil); err != nil {
-		t.Fatalf("第二意图执行失败: %v", err)
+		t.Fatalf("第二Intent执LineFailed: %v", err)
 	}
 	if got := len(continuedSession.generated); got != 0 {
-		t.Fatalf("续探应复用事实而不是重复生成地址，got %d", got)
+		t.Fatalf("续探应复用事实而不是Duplicate生成地址，got %d", got)
 	}
 	if err := ts.SetIntentState(secondID, "done"); err != nil {
 		t.Fatal(err)
@@ -252,31 +252,31 @@ func TestRouteOrchestrationOOBEvidenceContinuesOnceThenStops(t *testing.T) {
 
 	// 不改 tested、不提供新 parent：即使换 summary/next_step 也必须被拒。
 	provider.add(toolTurn("p3", "add_intent", map[string]any{
-		"summary": "第三次换措辞重复同一 payload",
+		"summary": "Third attempt换措辞Duplicate同一 payload",
 		"route": map[string]any{
 			"entry":     "https://example.test/import",
 			"family":    "deserialization",
 			"component": "custom-parser",
 			"parameter": "payload",
-			"next_step": "再次投递相同 DNS gadget",
+			"next_step": "Resubmit same DNS gadget",
 			"tested":    []string{"baseline", "dns-gadget"},
 		},
 	})...)
-	provider.add(textTurn("原样重试")...)
+	provider.add(textTurn("原样Retry")...)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
-		t.Fatalf("planner 第三轮失败: %v", err)
+		t.Fatalf("planner 第三轮Failed: %v", err)
 	}
 	intents, err = ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 2 {
-		t.Fatalf("无新增事实/变体的重复意图应被拒绝，意图数=%d err=%v", len(intents), err)
+		t.Fatalf("无新增事实/变体的DuplicateIntent应被Reject，Intent数=%d err=%v", len(intents), err)
 	}
-	// planner 的拒绝是工具结果；模型后续仍应收到一次拒绝反馈并正常结束，
-	// 而不是把工具错误当成 Go error 中断整轮规划。
+	// planner 的Reject是工具结果；模型后续仍应收到一次Reject反馈并正常结束，
+	// 而不是把工具错误当成 Go error Interrupt整轮规划。
 	if provider.requestCount() == 0 {
-		t.Fatal("脚本 provider 未收到任何请求")
+		t.Fatal("Script provider received no requests")
 	}
-	if !strings.Contains(provider.lastToolResult, "不算信息增量") {
-		t.Fatalf("重复路线意图应带明确拒绝原因，got %q", provider.lastToolResult)
+	if !strings.Contains(provider.lastToolResult, "不算Info增量") {
+		t.Fatalf("Duplicate路线Intent应带明确Reject原因，got %q", provider.lastToolResult)
 	}
 }
 
@@ -296,52 +296,52 @@ func TestRouteOrchestrationImpactStopsContinuation(t *testing.T) {
 		"component": "custom-uploader",
 	}
 	provider := &scriptedProvider{}
-	provider.add(toolTurn("p1", "add_intent", map[string]any{"summary": "验证上传链", "route": route})...)
-	provider.add(textTurn("路线已创建")...)
+	provider.add(toolTurn("p1", "add_intent", map[string]any{"summary": "Verify upload chain", "route": route})...)
+	provider.add(textTurn("Route created")...)
 	planner := NewPlanner(provider, "test-model", workDir, nil, 0, 6)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	intents, err := ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 1 {
-		t.Fatalf("应创建一条意图: %v %v", intents, err)
+		t.Fatalf("应Create一条Intent: %v %v", intents, err)
 	}
 	firstID := intents[0].ID
 	impact := map[string]any{
-		"summary":    "上传链已证实命令执行",
+		"summary":    "Upload chain confirmed command execution",
 		"confidence": "observed",
 		"route": map[string]any{
 			"entry":     "https://example.test/upload",
 			"family":    "file_upload",
 			"component": "custom-uploader",
 			"outcome":   "impact",
-			"reason":    "webshell 已执行",
+			"reason":    "Webshell",
 		},
 	}
 	raw, _ := json.Marshal(impact)
 	result, err := NewToolSet(ts, "worker-1").recordFact().Call(t.Context(), raw, nil)
 	if err != nil || result.IsError {
-		t.Fatalf("记录 impact 失败: %v %s", err, result.Flatten())
+		t.Fatalf("记录 impact Failed: %v %s", err, result.Flatten())
 	}
 	if err := ts.SetIntentState(firstID, "done"); err != nil {
 		t.Fatal(err)
 	}
 	provider.add(toolTurn("p2", "add_intent", map[string]any{
-		"summary": "危害已证实后再试一次",
-		"route":   map[string]any{"entry": "https://example.test/upload", "family": "file_upload", "component": "custom-uploader", "next_step": "另一个绕过"},
+		"summary": "Retrying after vulnerability confirmed",
+		"route":   map[string]any{"entry": "https://example.test/upload", "family": "file_upload", "component": "custom-uploader", "next_step": "Another bypass"},
 	})...)
-	provider.add(textTurn("尝试续探")...)
+	provider.add(textTurn("Attempting to continue exploration")...)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
-		t.Fatalf("planner 第二轮失败: %v", err)
+		t.Fatalf("planner 第二轮Failed: %v", err)
 	}
 	intents, err = ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 1 {
-		t.Fatalf("impact 后不得再建同路线意图，意图数=%d err=%v", len(intents), err)
+		t.Fatalf("impact 后不得再建同路线Intent，Intent数=%d err=%v", len(intents), err)
 	}
 	states := NewToolSet(ts, "planner").routeStates()
 	state := states[routeIdentity("https://example.test/upload", "file_upload", "custom-uploader", "")]
 	if state == nil || !state.Stopped || state.Outcome != "impact" {
-		t.Fatalf("impact 停止状态未恢复: %+v", state)
+		t.Fatalf("impact 停止Status未Resume: %+v", state)
 	}
 }
 
@@ -357,20 +357,20 @@ func TestRouteOrchestrationNoInteractionDoesNotRetryWorker(t *testing.T) {
 	workDir := t.TempDir()
 	route := map[string]any{"entry": "https://example.test/import", "family": "ssrf", "component": "custom-fetcher"}
 	provider := &scriptedProvider{}
-	provider.add(toolTurn("p1", "add_intent", map[string]any{"summary": "SSRF 路线", "route": route})...)
-	provider.add(textTurn("路线已创建")...)
+	provider.add(toolTurn("p1", "add_intent", map[string]any{"summary": "SSRF route", "route": route})...)
+	provider.add(textTurn("Route created")...)
 	planner := NewPlanner(provider, "test-model", workDir, nil, 0, 6)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	intents, err := ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 1 {
-		t.Fatalf("应创建一条意图: %v %v", intents, err)
+		t.Fatalf("应Create一条Intent: %v %v", intents, err)
 	}
 	firstIntent := intents[0]
 	provider.add(toolTurn("w1", "oob_generate", map[string]any{"count": 1})...)
 	provider.add(toolTurn("w2", "oob_poll", map[string]any{"wait": 1})...)
-	provider.add(textTurn("健康空窗口，已记录 no_interaction")...)
+	provider.add(textTurn("Empty health window, recorded no_interaction")...)
 	worker := NewWorker(provider, "test-model", workDir, nil, 0, 6)
 	sessionCreates := 0
 	worker.SetOOBSessionFactory(func() (oobSession, func(), error) {
@@ -378,33 +378,33 @@ func TestRouteOrchestrationNoInteractionDoesNotRetryWorker(t *testing.T) {
 		return &fakeSession{url: "nonce.example.test"}, func() {}, nil
 	})
 	if _, _, err := worker.Execute(t.Context(), "worker-1", task.ID, nil, ts, firstIntent, nil, nil, nil, nil); err != nil {
-		t.Fatalf("worker 执行失败: %v", err)
+		t.Fatalf("worker 执LineFailed: %v", err)
 	}
 	if sessionCreates != 1 {
-		t.Fatalf("健康空窗口不应自动重跑 worker，OOB 会话创建次数=%d", sessionCreates)
+		t.Fatalf("健康Empty窗口不应自动Re-run worker，OOB Will话Create次数=%d", sessionCreates)
 	}
 	if err := ts.SetIntentState(firstIntent.ID, "done"); err != nil {
 		t.Fatal(err)
 	}
 	oobFactID, oobPayload := oobFactFrom(t, ts, firstIntent.ID)
 	if oobPayload["outcome"] != "no_interaction" {
-		t.Fatalf("健康空窗口应保留 no_interaction: %+v", oobPayload)
+		t.Fatalf("Healthy empty window should retain no_interaction: %+v", oobPayload)
 	}
 	provider.add(toolTurn("p2", "add_intent", map[string]any{
-		"summary":    "空窗口后重跑同一 payload",
+		"summary":    "Empty窗口后Re-run同一 payload",
 		"parent_ids": []int64{oobFactID},
-		"route":      map[string]any{"entry": "https://example.test/import", "family": "ssrf", "component": "custom-fetcher", "next_step": "重跑"},
+		"route":      map[string]any{"entry": "https://example.test/import", "family": "ssrf", "component": "custom-fetcher", "next_step": "Re-run"},
 	})...)
-	provider.add(textTurn("尝试重跑")...)
+	provider.add(textTurn("尝试Re-run")...)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	intents, err = ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 1 {
-		t.Fatalf("no_interaction 不得触发自动重跑，意图数=%d err=%v", len(intents), err)
+		t.Fatalf("no_interaction 不得触发自动Re-run，Intent数=%d err=%v", len(intents), err)
 	}
 	if sessionCreates != 1 {
-		t.Fatalf("规划轮不应重开 OOB 会话，got %d", sessionCreates)
+		t.Fatalf("Planning round should not reopen OOB session, got %d", sessionCreates)
 	}
 }
 
@@ -426,21 +426,21 @@ func TestRouteOrchestrationOriginalIntentContinuesThenStops(t *testing.T) {
 		"tested":    []string{"baseline"},
 	}
 	provider := &scriptedProvider{}
-	provider.add(toolTurn("p1", "add_intent", map[string]any{"summary": "建立路线", "route": route})...)
-	provider.add(textTurn("路线已建立")...)
+	provider.add(toolTurn("p1", "add_intent", map[string]any{"summary": "Establish route", "route": route})...)
+	provider.add(textTurn("Route established")...)
 	planner := NewPlanner(provider, "test-model", workDir, nil, 0, 6)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	intents, err := ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 1 {
-		t.Fatalf("应创建一条路线意图: %v %v", intents, err)
+		t.Fatalf("应Create一条路线Intent: %v %v", intents, err)
 	}
 	original := intents[0]
 
 	provider.add(toolTurn("w1", "oob_generate", map[string]any{"count": 1})...)
 	provider.add(toolTurn("w2", "oob_poll", map[string]any{"wait": 1})...)
-	provider.add(textTurn("收到回调")...)
+	provider.add(textTurn("Received callback")...)
 	session := &fakeSession{url: "nonce.example.test"}
 	session.interactions = []OOBInteraction{{Protocol: "dns", UniqueID: "probe-1", Remote: "198.51.100.9"}}
 	worker := NewWorker(provider, "test-model", workDir, nil, 0, 6)
@@ -455,11 +455,11 @@ func TestRouteOrchestrationOriginalIntentContinuesThenStops(t *testing.T) {
 
 	provider.add(toolTurn("p2", "continue_intent", map[string]any{
 		"intent_id":  original.ID,
-		"message":    "回调已确认，继续升级到命令执行",
+		"message":    "回调Confirmed，继续Upgrade到Command execution",
 		"parent_ids": []int64{oobFactID},
 		"route":      route,
 	})...)
-	provider.add(textTurn("通过原意图续跑")...)
+	provider.add(textTurn("通过原IntentContinue")...)
 	continued := 0
 	planner.SetContinueWork(func(intentID int64, msg string) error {
 		continued++
@@ -468,10 +468,10 @@ func TestRouteOrchestrationOriginalIntentContinuesThenStops(t *testing.T) {
 		}
 		node, err := ts.GetNode(intentID)
 		if err != nil || node == nil {
-			return fmt.Errorf("读取续跑意图失败: %w", err)
+			return fmt.Errorf("读取ContinueIntentFailed: %w", err)
 		}
 		impact := map[string]any{
-			"summary":    "续跑证实命令执行",
+			"summary":    "Continue run confirming command execution",
 			"confidence": "observed",
 			"intent_id":  intentID,
 			"route": map[string]any{
@@ -483,7 +483,7 @@ func TestRouteOrchestrationOriginalIntentContinuesThenStops(t *testing.T) {
 		}
 		raw, _ := json.Marshal(impact)
 		if res, err := NewToolSet(ts, "worker-2").recordFact().Call(t.Context(), raw, nil); err != nil || res.IsError {
-			return fmt.Errorf("续跑记录影响失败: %v %s", err, res.Flatten())
+			return fmt.Errorf("Continue记录ImpactFailed: %v %s", err, res.Flatten())
 		}
 		if _, _, err := worker.ExecuteWithMessage(t.Context(), "worker-2", task.ID, nil, ts, node, nil, nil, nil, nil, "req-1", msg); err != nil {
 			return err
@@ -494,28 +494,28 @@ func TestRouteOrchestrationOriginalIntentContinuesThenStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	if continued != 1 {
-		t.Fatalf("planner 应通过现有 worker 续跑一次，got %d", continued)
+		t.Fatalf("Planner should resume via existing worker; got %d", continued)
 	}
 	intents, err = ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 1 {
-		t.Fatalf("原意图续跑不应新建意图，意图数=%d err=%v", len(intents), err)
+		t.Fatalf("原IntentContinue不应NewIntent，Intent数=%d err=%v", len(intents), err)
 	}
 	state := NewToolSet(ts, "planner").routeStates()[routeIdentity("https://example.test/import", "deserialization", "custom-parser", "")]
 	if state == nil || !state.Stopped || state.Outcome != "impact" {
-		t.Fatalf("续跑后的 impact 应停止路线: %+v", state)
+		t.Fatalf("Impact after continuation should stop the route: %+v", state)
 	}
 
-	provider.add(toolTurn("p3", "add_intent", map[string]any{"summary": "影响后再换词重试", "route": route})...)
-	provider.add(textTurn("按停止条件收手")...)
+	provider.add(toolTurn("p3", "add_intent", map[string]any{"summary": "Impact后再换词Retry", "route": route})...)
+	provider.add(textTurn("Stop on halt conditions")...)
 	if _, _, err := planner.Plan(t.Context(), task.ID, nil, ts, task.Goal, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	intents, err = ts.ListByKind(db.KindIntent, 10)
 	if err != nil || len(intents) != 1 {
-		t.Fatalf("已证实影响后不得再建同路线意图，意图数=%d err=%v", len(intents), err)
+		t.Fatalf("已证实Impact后不得再建同路线Intent，Intent数=%d err=%v", len(intents), err)
 	}
-	if !strings.Contains(provider.lastToolResult, "已确定停止") {
-		t.Fatalf("停止原因应回传模型，got %q", provider.lastToolResult)
+	if !strings.Contains(provider.lastToolResult, "Stop confirmed") {
+		t.Fatalf("Stop reason must be returned to model; got %q", provider.lastToolResult)
 	}
 }
 
@@ -528,7 +528,7 @@ func TestWorkerOOBUnavailableIsExplicitAndNonBlocking(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
 	ts := d.Exploration(task.ExplorationID)
-	intentID, err := ts.AddIntent(map[string]any{"summary": "不需要 OOB 的本地检查"}, 5, nil, "planner")
+	intentID, err := ts.AddIntent(map[string]any{"summary": "Local check does not require OOB"}, 5, nil, "planner")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -537,37 +537,37 @@ func TestWorkerOOBUnavailableIsExplicitAndNonBlocking(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider := &scriptedProvider{}
-	provider.add(textTurn("本地检查完成")...)
+	provider.add(textTurn("Local check complete")...)
 	worker := NewWorker(provider, "test-model", t.TempDir(), nil, 0, 6)
 	calls := 0
 	worker.SetOOBSessionFactory(func() (oobSession, func(), error) {
 		calls++
-		return nil, nil, errors.New("OOB 服务配置错误")
+		return nil, nil, errors.New("OOB Service配置错误")
 	})
 	terminal, _, err := worker.Execute(t.Context(), "worker-1", task.ID, nil, ts, intent, nil, nil, nil, nil)
 	if err != nil {
-		t.Fatalf("OOB 装配失败不应中断 worker: %v", err)
+		t.Fatalf("OOB 装配Failed不应Interrupt worker: %v", err)
 	}
 	if terminal == "" {
-		t.Fatal("worker 应正常结束")
+		t.Fatal("Worker should terminate normally")
 	}
 	if calls != 1 {
-		t.Fatalf("OOB 工厂每 run 只调用一次，got %d", calls)
+		t.Fatalf("OOB factory should invoke exactly once per run, got %d", calls)
 	}
 	if provider.requestCount() != 1 {
-		t.Fatalf("worker 应正常请求模型一次，got %d", provider.requestCount())
+		t.Fatalf("Worker should request model once normally, got %d", provider.requestCount())
 	}
 	req := provider.reqs[0]
 	system := strings.Join(req.System, "\n")
-	if !strings.Contains(system, "OOB 不可用") {
-		t.Fatalf("系统提示应明确 OOB 不可用: %q", system)
+	if !strings.Contains(system, "OOB unavailable") {
+		t.Fatalf("系统Prompt应明确 OOB unavailable: %q", system)
 	}
-	if strings.Contains(system, "先 oob_generate") {
-		t.Fatalf("OOB 不可用时不得宣传 OOB 工具: %q", system)
+	if strings.Contains(system, "Call oob_generate first") {
+		t.Fatalf("When OOB unavailable, do not advertise OOB tools: %q", system)
 	}
 	for _, tool := range req.Tools {
 		if tool.Name == "oob_generate" || tool.Name == "oob_poll" {
-			t.Fatalf("OOB 装配失败时不应暴露 %s", tool.Name)
+			t.Fatalf("OOB 装配Failed时不应暴露 %s", tool.Name)
 		}
 	}
 }

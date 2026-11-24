@@ -6,24 +6,24 @@ import (
 )
 
 // findingReportRequiredHeadings 是 update_finding_report 入库硬校验的必需章节,
-// 必须与 reporter 系统提示词(agent/promptcatalog.go ReporterDefaultPrompt)的十节
-// 骨架保持一致。只列无条件必需的四节;测试账号节按提示词规则允许整节省略。
+// 必须与 reporter 系统Prompt词(agent/promptcatalog.go ReporterDefaultPrompt)的十节
+// 骨架保持一致。只列无条件必需的四节;Test账号节按Prompt词规则允许整节省略。
 // 改这里时同步改 ReporterDefaultPrompt 与 update_finding_report 的工具描述。
 var findingReportRequiredHeadings = []string{
-	"## 漏洞名称",
-	"## 漏洞复现步骤（POC）",
-	"## 漏洞危害",
-	"## 修复建议",
+	"## Vulnerability Name",
+	"## Vulnerability Reproduction Steps (POC)",
+	"## Vulnerability Impact",
+	"## Remediation Advice",
 }
 
-// findingReportMaxLines 是报告的硬性行数上限,防整段倾倒报文/日志原文。
-// 注意实测合规报告约 140 行,上限须留足余量,不是"建议行数"的翻倍即所得。
+// findingReportMaxLines 是报告的硬性Line数上限,防整段倾倒报Text/日志原Text。
+// 注意实测合规报告约 140 Line,上限须留足余量,不是"Suggested Line Count"的翻倍即所得。
 const findingReportMaxLines = 300
 
-// findingReportBannedPhrases 是提交稿正文的内部词汇黑名单:报告是交付给外部的
-// 正式漏洞报告,不得出现内部工具名、worker 名、系统字段或过程元数据。命中即拒绝
-// 入库,错误消息要求改写成面向读者的自然语言。只列不会在正常技术叙述中出现的
-// 内部专名,避免误杀正常词汇(如"版本"单独出现是正常的)。
+// findingReportBannedPhrases 是提交稿Body的内部词汇黑名单:报告是交付给外部的
+// 正式Vulnerability报告,不得出现内部工具名、worker 名、系统Word段或过程元数据。命Middle即Reject
+// 入库,错误消息要求改Write成面向读者的自然语言。只列不Will在正常技术叙述Middle出现的
+// 内部专名,避免误杀正常词汇(如"Version"单独出现是正常的)。
 var findingReportBannedPhrases = []string{
 	// 内部 agent/工具专名
 	"get_finding_traffic",
@@ -35,7 +35,7 @@ var findingReportBannedPhrases = []string{
 	"traffic_get",
 	"worker#",
 	"work#",
-	// 过程元数据字段(以带值/带冒号的形式出现才有意义,但直接禁词更稳)
+	// 过程元数据Word段(以带值/带冒号的形式出现才有意义,但直接禁词更稳)
 	"bindings",
 	"evidence_version",
 	"report_evidence_version",
@@ -43,13 +43,13 @@ var findingReportBannedPhrases = []string{
 	"exploration_nodes",
 }
 
-// validateFindingReport 在 update_finding_report 入库前执行交付物骨架校验:
-// 缺必需章节、超行数或正文含内部词汇的报告拒绝写入,让 agent 拿到错误后按提示词
-// 骨架重写。这是把 report_finding 的 SrcFindingBlocked 式硬闸延伸到最终交付物——
+// validateFindingReport 在 update_finding_report 入库前执Line交付物骨架校验:
+// 缺必需章节、超Line数或Body含内部词汇的报告RejectWrite,让 agent 拿到错误后按Prompt词
+// 骨架重Write。这是把 report_finding 的 SrcFindingBlocked 式硬闸延伸到最终交付物——
 // 报告结构不依赖模型服从性,由系统保证。
 func validateFindingReport(report string) error {
 	if strings.Count(report, "\n")+1 > findingReportMaxLines {
-		return fmt.Errorf("报告超过 %d 行上限,请精简:证据细节由关联流量与关键片段承载,不整段倾倒报文原文,修正后重新提交", findingReportMaxLines)
+		return fmt.Errorf("Report exceeds %d line limit; trim it: evidence details carried by associated traffic and key fragments, not dumping full request/response bodies; resubmit after correction.", findingReportMaxLines)
 	}
 	present := map[string]bool{}
 	for _, line := range strings.Split(report, "\n") {
@@ -62,7 +62,7 @@ func validateFindingReport(report string) error {
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("报告骨架校验失败:缺少必需章节 %s。报告结构必须严格按你系统提示词中的十节骨架撰写(上述标题行逐字使用,独立成行),补齐后重新提交", strings.Join(missing, "、"))
+		return fmt.Errorf("Report skeleton validation failed: missing required section %s. Report structure must strictly follow the ten-section skeleton from your system prompt (use these exact title lines, each on its own line), then resubmit with sections completed.", strings.Join(missing, "、"))
 	}
 	var banned []string
 	for _, p := range findingReportBannedPhrases {
@@ -71,7 +71,7 @@ func validateFindingReport(report string) error {
 		}
 	}
 	if len(banned) > 0 {
-		return fmt.Errorf("报告正文含内部系统词汇 %s。报告是交付给外部的正式文档,不得出现内部工具名、worker 名或系统字段:请改写为面向读者的自然语言(例如「未绑定自动采集的流量证据,报文依据执行记录中的原始请求还原」),修正后重新提交", strings.Join(banned, "、"))
+		return fmt.Errorf("Report body contains internal system terms %s. Report is delivered externally as a formal document and must not include internal tool names, worker names, or system fields: rewrite into natural reader-facing language (e.g., 'Unbound auto-collected traffic evidence; packet reconstruction based on original requests from execution records'), resubmit after correction.", strings.Join(banned, "、"))
 	}
 	return nil
 }

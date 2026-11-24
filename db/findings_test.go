@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// TestDeleteFinding verifies删除漏洞 removes both the findings row and its
+// TestDeleteFinding verifies删除Vulnerability removes both the findings row and its
 // originating exploration node (kind='finding').
 func TestDeleteFinding(t *testing.T) {
 	d, err := Open(testDSN(t))
@@ -19,7 +19,7 @@ func TestDeleteFinding(t *testing.T) {
 	}
 	defer d.Close()
 
-	tk, err := d.CreateTask("删除漏洞测试", "目标", nil, 0, 0)
+	tk, err := d.CreateTask("删除VulnerabilityTest", "Target", nil, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestDeleteFinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fid, err := d.AddFinding(tk.ID, nodeID, "XSS", "反射型 XSS", "high", "summary", "poc", "worker", nil)
+	fid, err := d.AddFinding(tk.ID, nodeID, "XSS", "Reflected XSS", "high", "summary", "poc", "worker", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestFindingsPageAndStats(t *testing.T) {
 	seed := []struct {
 		sev, status, name string
 	}{
-		{"critical", "pending", "严重漏洞标题"},
+		{"critical", "pending", "CriticalVulnerabilityTitle"},
 		{"high", "confirmed", ""},
 		{"high", "resolved", ""},
 		{"high", "pending", ""},
@@ -114,8 +114,8 @@ func TestFindingsPageAndStats(t *testing.T) {
 	if p1[0].Severity != "critical" {
 		t.Fatalf("severity sort: want critical first, got %q", p1[0].Severity)
 	}
-	if p1[0].Name != "严重漏洞标题" {
-		t.Fatalf("name round-trip: want 严重漏洞标题, got %q", p1[0].Name)
+	if p1[0].Name != "CriticalVulnerabilityTitle" {
+		t.Fatalf("name round-trip: want CriticalVulnerabilityTitle, got %q", p1[0].Name)
 	}
 	if p1[1].Severity != "high" {
 		t.Fatalf("severity sort: want high second, got %q", p1[1].Severity)
@@ -139,8 +139,8 @@ func TestFindingsPageAndStats(t *testing.T) {
 		t.Fatalf("high filter: want 3, got %d", total)
 	}
 
-	// 逗号多值筛选:选中的「规范桶」由呈现层展开成多个原始写法(桶内别名),
-	// 列表/分组/资产树/导出共用这份 where,所以这里直接测多值语义。空段忽略。
+	// 逗号多值筛选:选Middle的「规范桶」由呈现层展开成多个原始Write法(桶内别名),
+	// 列表/分组/Asset树/导出共用这份 where,所以这里直接测多值语义。Empty段Ignore。
 	const vc2 = "__test_vc_second__"
 	id2, err := d.AddFinding(0, 0, vc2, "", "high", "summary", "poc", "tester", nil)
 	if err != nil {
@@ -180,7 +180,7 @@ func TestFindingsPageAndStats(t *testing.T) {
 		t.Fatalf("stats vulnclasses missing %q", vc)
 	}
 
-	// 类型分布:per-vulnclass 结构。本测试贡献 6 行(1 confirmed),断言按 >= 风格。
+	// 类型分布:per-vulnclass 结构。本Test贡献 6 Line(1 confirmed),断言按 >= 风格。
 	var vcRow *FindingVulnClassCount
 	for i := range st.VulnClassCounts {
 		if st.VulnClassCounts[i].VulnClass == vc {
@@ -196,7 +196,7 @@ func TestFindingsPageAndStats(t *testing.T) {
 	if vcRow.Confirmed != 1 {
 		t.Fatalf("stats vulnclass_counts %q confirmed=%d, want exactly 1", vc, vcRow.Confirmed)
 	}
-	// 降序契约:计数多的类型排前面(并列时按名字升序)。
+	// 降序契约:计数多的类型排前面(并列时按名Word升序)。
 	for i := 1; i < len(st.VulnClassCounts); i++ {
 		prev, cur := st.VulnClassCounts[i-1], st.VulnClassCounts[i]
 		if prev.Count < cur.Count || (prev.Count == cur.Count && prev.VulnClass > cur.VulnClass) {
@@ -209,17 +209,17 @@ func TestFindingsPageAndStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if one == nil || one.ID != ids[0] || one.Severity != "critical" || one.Name != "严重漏洞标题" {
+	if one == nil || one.ID != ids[0] || one.Severity != "critical" || one.Name != "CriticalVulnerabilityTitle" {
 		t.Fatalf("GetFinding mismatch: %+v", one)
 	}
 	if one.Report != "" {
 		t.Fatalf("new finding report should be empty, got %q", one.Report)
 	}
 	// report column round-trips through GetFinding.
-	if _, err := d.Exec(`UPDATE findings SET report=$1 WHERE id=$2`, "# 报告\n正文", ids[0]); err != nil {
+	if _, err := d.Exec(`UPDATE findings SET report=$1 WHERE id=$2`, "# Report\nBody", ids[0]); err != nil {
 		t.Fatal(err)
 	}
-	if one, _ = d.GetFinding(ids[0]); one.Report != "# 报告\n正文" {
+	if one, _ = d.GetFinding(ids[0]); one.Report != "# Report\nBody" {
 		t.Fatalf("report not read back: %q", one.Report)
 	}
 	for _, test := range []struct {
@@ -227,10 +227,10 @@ func TestFindingsPageAndStats(t *testing.T) {
 		query string
 		want  int
 	}{
-		{name: "name", query: "严重漏洞标题", want: 1},
+		{name: "name", query: "CriticalVulnerabilityTitle", want: 1},
 		{name: "summary", query: "summary", want: 6},
 		{name: "evidence", query: "poc", want: 6},
-		{name: "report", query: "正文", want: 1},
+		{name: "report", query: "Body", want: 1},
 		{name: "case insensitive vulnclass", query: strings.ToUpper(vc), want: 6},
 	} {
 		t.Run("query_"+test.name, func(t *testing.T) {
@@ -489,13 +489,13 @@ func TestAddFindingFollowUpIntent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	auditInput := Activity{Worker: "system", Kind: "text", Summary: "人工提交漏洞深入利用意图", Detail: "验证可利用性并形成证据链"}
-	intentID, audit, err := store.AddFindingFollowUpIntent(findingID, findingNodeID, "验证可利用性并形成证据链", auditInput)
+	auditInput := Activity{Worker: "system", Kind: "text", Summary: "Manual submission of vulnerability exploitation intent", Detail: "Verify exploitability and build an evidence chain"}
+	intentID, audit, err := store.AddFindingFollowUpIntent(findingID, findingNodeID, "Verify exploitability and build an evidence chain", auditInput)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondID, _, err := store.AddFindingFollowUpIntent(findingID, findingNodeID, "从另一条路径深入", Activity{
-		Worker: "system", Kind: "text", Summary: "人工提交漏洞深入利用意图", Detail: "从另一条路径深入",
+	secondID, _, err := store.AddFindingFollowUpIntent(findingID, findingNodeID, "Dive deeper from another path", Activity{
+		Worker: "system", Kind: "text", Summary: "Manual submission of vulnerability exploitation intent", Detail: "Dive deeper from another path",
 	})
 	if err != nil {
 		t.Fatal(err)

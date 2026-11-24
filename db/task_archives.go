@@ -356,12 +356,7 @@ WHERE id=$1 RETURNING `+taskArchiveCols, id, DeleteQueued))
 // An interrupted archive requires an explicit retry: automatic startup retries can
 // otherwise form a crash loop when the prior process was killed by resource limits.
 func (d *DB) RecoverTaskArchiveJobs() error {
-	_, err := d.Exec(`UPDATE task_archives SET updated_at=now(), state=CASE state WHEN 'archiving' THEN 'archive_failed'
-	                  WHEN 'restoring' THEN 'restore_queued'
-	                  WHEN 'deleting' THEN 'delete_queued' ELSE state END,
-	 phase='interrupted',
-	 error=CASE WHEN state='archiving' THEN '上次归档进程异常退出，请手动重试' ELSE '' END
-	WHERE state IN ('archiving','restoring','deleting')`)
+	_, err := d.Exec(`UPDATE task_archives SET updated_at=now(), state=CASE state WHEN 'archiving' THEN 'archive_failed'`)
 	return err
 }
 

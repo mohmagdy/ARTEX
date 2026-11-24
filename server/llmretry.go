@@ -7,13 +7,13 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
-// 重试策略的服务端解析，见 docs/LLM重试设计.md。五层里：
-//   - 建连 / 空响应 / 同 provider 安全窗口 是「跟着端点走」的，每个 LLM 配置可以覆盖
-//     全局默认（profile 的某项留空就继承全局，全局也没配就用内置默认）；
-//   - 熔断 / 意图重跑 是进程级的，只有全局一份。
+// Retry策略的Service端解析，见 docs/LLMRetry设计.md。五层里：
+//   - 建连 / Empty响应 / 同 provider 安全窗口 是「跟着端点走」的，每个 LLM 配置可以覆盖
+//     全局默认（profile 的某项留Empty就继承全局，全局也没配就用built-in default）；
+//   - 熔断 / IntentRe-run 是进程级的，只有全局一份。
 //
-// 全局策略读一次 DB 一行 settings，调用点都在低频路径（构建 provider、work 收尾、
-// 保存配置），不值得再加一层缓存；熔断参数是例外——它在失败路径上每次都要读，所以
+// 全局策略读一次 DB 一Line settings，调用点都在低频路径（构建 provider、work 收Footer、
+// 保存配置），不值得再加一层缓存；熔断参数是例外——它在Failed路径上每次都要读，所以
 // 由 applyRetryPolicy 推给 Registry 保存。
 
 // retryPolicy reads the global policy; a nil DB yields the zero policy (all
@@ -49,8 +49,8 @@ func (s *Server) applyProfileRetry(cfg *agent.Config, p *db.LLMProfile) {
 	cfg.Retry = resolveRetry(p.Retry, s.retryPolicy())
 }
 
-// 熔断(轮询冷却)的默认值,与 llmpool 内置的一致 —— 这里只在「用户配了值」时才覆盖。
-// 意图重跑的默认值见 engine.go 的 modelErrorRetries / modelErrorRetryBackoff。
+// 熔断(Polling冷却)的默认值,与 llmpool 内置的一致 —— 这里只在「用户配了值」时才覆盖。
+// IntentRe-run的默认值见 engine.go 的 modelErrorRetries / modelErrorRetryBackoff。
 
 // applyRetryPolicy pushes the process-wide layers of the policy into the objects
 // that consume them on a hot path: the circuit-breaker registry. Called at
@@ -80,17 +80,17 @@ func (e *Engine) modelErrorRetryPolicy() (retries int, backoff time.Duration) {
 }
 
 // emptyTurnNudgeLimit resolves how many empty-turn continuations one work may
-// inject (see steerHooks.Stop). It deliberately reuses layer ②'s knob —— 「空响应
-// 重试次数」:两者是同一件事的两种手段。SDK 那层管「一个内容块都没有」，手段是把
-// 同一个请求原样重发;这里管「只有思考、既无正文也无工具」，手段是追加一条指令让
-// 模型带着已有思考接着做(原样重发对这种由上下文形状决定的空转没有意义)。判空口径
+// inject (see steerHooks.Stop). It deliberately reuses layer ②'s knob —— 「Empty响应
+// Retry次数」:两者是同一件事的两种手段。SDK 那层管「一个Content块都没有」，手段是把
+// 同一个请求原样重发;这里管「只有思考、既无Body也无工具」，手段是追加一条指令让
+// 模型带着已有思考接着做(原样重发对这种由上下Text形状决定的Empty转没有意义)。判Empty口径
 // 不同是因为 SDK 以「有没有 yield 过事件」为准，而思考增量本身就是事件——但用户配
-// 「空响应重试几次」时想表达的是「模型没产出实质内容就再来一次」，两层共用一个次数
+// 「Empty响应Retry几次」时想表达的是「模型没产出实质Content就再来一次」，两层共用一个次数
 // 才对得上这个心智。
 //
-// 读全局策略而不是某个 profile 的覆盖:一个 run 中途可能因故障转移换 profile，而这
-// 是整条意图的总量闸，不该跟着换端点而变。语义与 SDK 的 emptyRetries() 同构:
-// 0 = 默认 defaultEmptyTurnNudges;-1(负) = 关闭空转续跑;>0 = 用该值。
+// 读全局策略而不是某个 profile 的覆盖:一个 run Middle途可能因故障转移换 profile，而这
+// 是整条Intent的总量闸，不该跟着换端点而变。语义与 SDK 的 emptyRetries() 同构:
+// 0 = 默认 defaultEmptyTurnNudges;-1(负) = 关闭Empty转Continue;>0 = 用该值。
 func (e *Engine) emptyTurnNudgeLimit() int {
 	if e == nil || e.m == nil || e.m.pg == nil {
 		return defaultEmptyTurnNudges

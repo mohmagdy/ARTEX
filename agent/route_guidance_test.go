@@ -16,12 +16,12 @@ func TestHighValueRoutePromptAssembly(t *testing.T) {
 	PromptOverride = nil
 	t.Cleanup(func() { PromptOverride = old })
 	for role, body := range map[string]string{"planner": plannerSystem("goal", "/data", "/data"), "worker": workerSystem("", "", "/data", "/data")} {
-		for _, want := range []string{"通用 0day", "源码", "黑盒", "搜索关闭", "非破坏性", "不自动下载或执行", "negative", "普通越权/未授权", "不主动规划仅证明普通访问差异的验证意图", "核心账户接管"} {
+		for _, want := range []string{"Generic 0day", "Source", "Blackbox", "Search closed", "Non-destructive", "No auto-download or execute", "negative", "普通Privilege/Unauthorized", "不主动规划仅Verify普通访问差异的验证Intent", "Core account takeover"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s missing %s", role, want)
 			}
 		}
-		for _, obsolete := range []string{"硬底线（最高优先）", "先看哪些可收类型还空着", "所有绕过手段走完", "按顶部硬底线必须"} {
+		for _, obsolete := range []string{"Hard stop (highest priority)", "Check which collectable types are still empty", "All bypass techniques exhausted", "Must follow top hard baseline"} {
 			if strings.Contains(body, obsolete) {
 				t.Errorf("%s retains %s", role, obsolete)
 			}
@@ -36,14 +36,14 @@ func TestHighValueKnowledgeAndStandardSync(t *testing.T) {
 	}
 	// The fallback is deliberately condensed; changed policy paragraphs must agree.
 	for _, line := range strings.Split(string(raw), "\n") {
-		if strings.HasPrefix(line, "探索力气按") || strings.HasPrefix(line, "**访问差异与真实危害**") || strings.HasPrefix(line, "- **有界续探**") || strings.HasPrefix(line, "- **优先级**") {
+		if strings.HasPrefix(line, "Probe effort by") || strings.HasPrefix(line, "Access differences and real impact") || strings.HasPrefix(line, "- **Bounded continuation probe**") || strings.HasPrefix(line, "- **Priority**") {
 			if !strings.Contains(strings.ReplaceAll(srcAcceptanceDefault, "**", ""), strings.ReplaceAll(line, "**", "")) {
 				t.Errorf("fallback policy differs: %s", line)
 			}
 		}
 	}
 	root := "../skills/clown-src"
-	for _, file := range []string{"SKILL.md", "知识库/README.md", "知识库/deserialization-test.md", "知识库/ssrf-test.md", "知识库/injection-test.md", "知识库/el-injection-test.md", "知识库/file-upload-test.md", "知识库/path-traversal-lfi-test.md"} {
+	for _, file := range []string{"SKILL.md", "Knowledge base/README.md", "Knowledge base/deserialization-test.md", "Knowledge base/ssrf-test.md", "Knowledge base/injection-test.md", "Knowledge base/el-injection-test.md", "Knowledge base/file-upload-test.md", "Knowledge base/path-traversal-lfi-test.md"} {
 		body, err := os.ReadFile(filepath.Join(root, file))
 		if err != nil {
 			t.Fatal(err)
@@ -51,7 +51,7 @@ func TestHighValueKnowledgeAndStandardSync(t *testing.T) {
 		if !strings.Contains(string(body), "technical-route-research.md") {
 			t.Errorf("%s missing shared route guidance", file)
 		}
-		if strings.Contains(string(body), "有记录 → SSRF 存在") {
+		if strings.Contains(string(body), "Record exists → SSRF present") {
 			t.Errorf("%s still treats a callback as a complete vulnerability", file)
 		}
 	}
@@ -59,7 +59,7 @@ func TestHighValueKnowledgeAndStandardSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"通用 0day", "搜索关闭", "oob_generate", "oob_poll", "no_interaction", "service_unavailable", "不自动下载或执行", "非破坏性", "negative"} {
+	for _, want := range []string{"Generic 0day", "Search closed", "oob_generate", "oob_poll", "no_interaction", "service_unavailable", "No auto-download or execute", "Non-destructive", "negative"} {
 		if !strings.Contains(string(guide), want) {
 			t.Errorf("shared guide missing %s", want)
 		}
@@ -215,7 +215,7 @@ func TestRouteUnsubstantiatedNegativeDoesNotStop(t *testing.T) {
 
 func TestRouteOverviewBoundedWithDetailRecovery(t *testing.T) {
 	tools := intentTypeToolSet(t)
-	long := strings.Repeat("证据", 1000)
+	long := strings.Repeat("Evidence", 1000)
 	variants := make([]string, 30)
 	for i := range variants {
 		variants[i] = fmt.Sprintf("variant-%d %s", i, long)

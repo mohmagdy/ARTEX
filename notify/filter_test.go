@@ -3,29 +3,29 @@ package notify
 import "testing"
 
 func TestParseFilterMalformedFallsBackToMatchAll(t *testing.T) {
-	// 畸形 JSON、空输入、类型不对的字段——全部必须退化为零值 Filter，
+	// 畸形 JSON、Empty input、类型不对的Word段——全部必须退化为零值 Filter，
 	// 即「不过滤」。这条不变量是「宁可多推不可漏推」的落点：
-	// 一旦这里改成报错或半解析，用户配错一个字符就会静默丢掉所有高危通知。
+	// 一旦这里改成报错或半解析，用户配错一个Word符就Will静默丢掉所有High通知。
 	cases := []struct {
 		name string
 		raw  string
 	}{
-		{"空输入", ""},
-		{"非法 JSON", `{not json`},
-		{"截断的 JSON", `{"min_severity":`},
-		{"类型不匹配", `{"min_severity": 123, "task_ids": "abc"}`},
-		{"顶层是数组", `[1,2,3]`},
+		{"Empty input", ""},
+		{"Invalid JSON", `{not json`},
+		{"Truncated JSON", `{"min_severity":`},
+		{"Type mismatch", `{"min_severity": 123, "task_ids": "abc"}`},
+		{"Top-level is array", `[1,2,3]`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := ParseFilter([]byte(tc.raw))
 			if f.MinSeverity != "" || len(f.TaskIDs) != 0 || len(f.AssetIDs) != 0 {
-				t.Fatalf("畸形配置应退化为零值 Filter，得到 %+v", f)
+				t.Fatalf("Malformed config should degrade to a zero-value Filter, yielding %+v", f)
 			}
-			// 零值 Filter 必须命中任意事件。
+			// 零值 Filter 必须命MiddleAssign意事件。
 			ev := Snapshot{Kind: EventFindingCreated, Severity: "low", VulnClass: "XSS"}
 			if !Match(f, ev) {
-				t.Fatal("零值 Filter 应命中所有事件")
+				t.Fatal("Zero-value filter should match all events")
 			}
 		})
 	}
@@ -48,7 +48,7 @@ func TestMatchSeverityThreshold(t *testing.T) {
 		{"high", "low", false},
 		{"critical", "high", false},
 		{"critical", "critical", true},
-		// 未知级别序数为 0，应被任何非空门槛挡住（存疑时不推）。
+		// Unknown级别序数为 0，应被Assign何非Empty门槛挡住（存疑时不推）。
 		{"low", "", false},
 		{"low", "unknown", false},
 		{"", "", true},
@@ -56,7 +56,7 @@ func TestMatchSeverityThreshold(t *testing.T) {
 	for _, tc := range cases {
 		got := Match(Filter{MinSeverity: tc.min}, ev(tc.sev))
 		if got != tc.expect {
-			t.Errorf("min=%q sev=%q: 期望 %v 得到 %v", tc.min, tc.sev, tc.expect, got)
+			t.Errorf("min=%q sev=%q: expected %v to yield %v", tc.min, tc.sev, tc.expect, got)
 		}
 	}
 }
@@ -67,26 +67,26 @@ func TestMatchScopeRestrictions(t *testing.T) {
 		Severity:  "high",
 		TaskID:    7,
 		AssetIDs:  []int64{10, 20},
-		VulnClass: "SQL注入",
+		VulnClass: "SQL injection",
 	}
 	cases := []struct {
 		name   string
 		filter Filter
 		expect bool
 	}{
-		{"空范围=不限", Filter{}, true},
-		{"任务命中", Filter{TaskIDs: []int64{7}}, true},
-		{"任务未命中", Filter{TaskIDs: []int64{8}}, false},
-		{"任务多选含命中", Filter{TaskIDs: []int64{8, 7}}, true},
-		{"资产有交集", Filter{AssetIDs: []int64{20, 99}}, true},
-		{"资产无交集", Filter{AssetIDs: []int64{99}}, false},
-		{"任务与资产同时命中", Filter{TaskIDs: []int64{7}, AssetIDs: []int64{10}}, true},
-		{"任务命中但资产未命中", Filter{TaskIDs: []int64{7}, AssetIDs: []int64{99}}, false},
+		{"Empty range=unlimited", Filter{}, true},
+		{"Task hit", Filter{TaskIDs: []int64{7}}, true},
+		{"Task not matched", Filter{TaskIDs: []int64{8}}, false},
+		{"Task multi-select with matches", Filter{TaskIDs: []int64{8, 7}}, true},
+		{"Asset有交集", Filter{AssetIDs: []int64{20, 99}}, true},
+		{"Asset无交集", Filter{AssetIDs: []int64{99}}, false},
+		{"Assign务与Asset同时命Middle", Filter{TaskIDs: []int64{7}, AssetIDs: []int64{10}}, true},
+		{"Task hit但Asset未命Middle", Filter{TaskIDs: []int64{7}, AssetIDs: []int64{99}}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := Match(tc.filter, ev); got != tc.expect {
-				t.Errorf("期望 %v 得到 %v", tc.expect, got)
+				t.Errorf("Expected %v but got %v", tc.expect, got)
 			}
 		})
 	}
@@ -102,25 +102,25 @@ func TestMatchVulnClassKeywords(t *testing.T) {
 		class  string
 		expect bool
 	}{
-		{"include 为空=全收", Filter{}, "任意类型", true},
-		{"include 命中", Filter{VulnClassInclude: []string{"SQL"}}, "SQL注入", true},
-		{"include 未命中", Filter{VulnClassInclude: []string{"命令执行"}}, "SQL注入", false},
-		{"include 多词任一命中", Filter{VulnClassInclude: []string{"命令执行", "SQL"}}, "SQL注入", true},
-		{"大小写不敏感", Filter{VulnClassInclude: []string{"sql"}}, "SQL注入", true},
-		{"exclude 命中即排除", Filter{VulnClassExclude: []string{"信息泄露"}}, "信息泄露", false},
-		{"exclude 未命中则放行", Filter{VulnClassExclude: []string{"信息泄露"}}, "SQL注入", true},
-		// 排除优先于包含：同时命中时应当出局。
-		{"排除优先于包含", Filter{
+		{"Empty include means accept all", Filter{}, "Arbitrary type", true},
+		{"Include matched", Filter{VulnClassInclude: []string{"SQL"}}, "SQL injection", true},
+		{"Include not matched", Filter{VulnClassInclude: []string{"Command execution"}}, "SQL injection", false},
+		{"Match any of multiple words", Filter{VulnClassInclude: []string{"Command execution", "SQL"}}, "SQL injection", true},
+		{"Case-insensitive", Filter{VulnClassInclude: []string{"sql"}}, "SQL injection", true},
+		{"Match exclude to exclude immediately", Filter{VulnClassExclude: []string{"Info泄露"}}, "Info泄露", false},
+		{"exclude 未命Middle则Allow", Filter{VulnClassExclude: []string{"Info泄露"}}, "SQL injection", true},
+		// Exclusion takes precedence over inclusion：同时命Middle时应当出局。
+		{"Exclusion takes precedence over inclusion", Filter{
 			VulnClassInclude: []string{"SQL"},
-			VulnClassExclude: []string{"注入"},
-		}, "SQL注入", false},
-		// 纯空白关键词应被忽略，否则会退化成「匹配所有含空格的字符串」。
-		{"空白关键词被忽略", Filter{VulnClassInclude: []string{"", "  "}}, "SQL注入", false},
+			VulnClassExclude: []string{"Injection"},
+		}, "SQL injection", false},
+		// 纯Empty白关键词应被Ignore，No则Will退化成「匹配所有含Empty格的Word符串」。
+		{"Empty白关键词被Ignore", Filter{VulnClassInclude: []string{"", "  "}}, "SQL injection", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := Match(tc.filter, ev(tc.class)); got != tc.expect {
-				t.Errorf("期望 %v 得到 %v", tc.expect, got)
+				t.Errorf("Expected %v but got %v", tc.expect, got)
 			}
 		})
 	}
@@ -128,16 +128,16 @@ func TestMatchVulnClassKeywords(t *testing.T) {
 
 func TestMatchStatusChangeRequiresOptIn(t *testing.T) {
 	ev := Snapshot{Kind: EventFindingStatusChanged, Severity: "critical", FromStatus: "pending", ToStatus: "fixed"}
-	// 默认关：绝大多数人说的「推送漏洞」指发现新漏洞，不是状态流水账。
+	// 默认关：绝大多数人说的「推送Vulnerability」指发现新Vulnerability，不是Status流水账。
 	if Match(Filter{MinSeverity: "low"}, ev) {
-		t.Fatal("状态变更事件在未开启时应被跳过")
+		t.Fatal("Status变更事件在未开启时应被跳过")
 	}
 	if !Match(Filter{OnStatusChange: true}, ev) {
-		t.Fatal("开启 on_status_change 后状态变更事件应命中")
+		t.Fatal("开启 on_status_change 后Status变更事件应命Middle")
 	}
-	// 创建事件不受 on_status_change 影响。
+	// Create事件不受 on_status_change Impact。
 	created := Snapshot{Kind: EventFindingCreated, Severity: "critical"}
 	if !Match(Filter{MinSeverity: "low"}, created) {
-		t.Fatal("创建事件不应依赖 on_status_change")
+		t.Fatal("Event creation should not depend on on_status_change")
 	}
 }

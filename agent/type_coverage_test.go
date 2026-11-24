@@ -95,7 +95,7 @@ func TestGraphOverviewTypeCoverageCatalogOrder(t *testing.T) {
 		if got["collect"] != want.Collect {
 			t.Fatalf("row %d (%q) collect = %#v, want %v", i, want.Name, got["collect"], want.Collect)
 		}
-		// 空图：findings/intents 全 0，full 只由 cap 决定。
+		// Empty图：findings/intents 全 0，full 只由 cap 决定。
 		if n := rowInt(t, got, "findings"); n != 0 {
 			t.Fatalf("empty graph: row %q findings = %d, want 0", want.Name, n)
 		}
@@ -157,7 +157,7 @@ func TestGraphOverviewTypeCoverageFindings(t *testing.T) {
 	for i, status := range excluded {
 		addTypedFinding(t, d, store, taskID, catalog.Entries[i+1].Name, status)
 	}
-	// 目录外写法：分布里自成桶，覆盖表里不出现。
+	// 目录外Write法：分布里自成桶，覆盖表里不出现。
 	const outside = "zzz-unknown-fixture-direction"
 	addTypedFinding(t, d, store, taskID, outside, "")
 
@@ -181,7 +181,7 @@ func TestGraphOverviewTypeCoverageFindings(t *testing.T) {
 		t.Fatalf("catalog-outside bucket %q must not appear in type_coverage", outside)
 	}
 
-	// 与 finding_type_counts 逐桶对齐：同一次概览里两个数字不得漂移。
+	// 与 finding_type_counts 逐桶对齐：同一次概览里两个数Word不得漂移。
 	dist, ok := overview["finding_type_counts"].(map[string]any)
 	if !ok {
 		t.Fatalf("finding_type_counts missing: %#v", overview["finding_type_counts"])
@@ -302,7 +302,7 @@ func TestGraphOverviewTypeCoverageIntentStates(t *testing.T) {
 		}
 	}
 	add(typ, "open")
-	add(alias, "open") // 别名折叠进同一桶
+	add(alias, "open") // Alias folding进同一桶
 	add(typ, "running")
 	add(typ, "done")
 	add(typ, "blocked") // 终态一律计 done
@@ -364,7 +364,7 @@ func TestRenderWorkerGraphOverviewDropsTypeCoverage(t *testing.T) {
 		"type_coverage":  []map[string]any{{"type": "x", "collect": true}},
 	}
 	rendered := renderWorkerGraphOverview(data)
-	if !strings.Contains(rendered, "全局探索态势") {
+	if !strings.Contains(rendered, "Global exploration posture") {
 		t.Fatalf("worker overview preamble missing: %q", rendered)
 	}
 	body := rendered[strings.Index(rendered, "{"):]

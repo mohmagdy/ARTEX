@@ -12,7 +12,7 @@ import (
 
 const FindingRetestAgentKey = "retester"
 
-var ErrRetestNotRunning = errors.New("本次复测已结束或尚未开始，请从漏洞详情发起新的复测")
+var ErrRetestNotRunning = errors.New("Retest ended or not started yet; start new retest from vulnerability details")
 
 // FindingRetest is an immutable historical test once its conversation turn ends.
 // Snapshot is only loaded for the agent, never sent with the history list.
@@ -82,7 +82,7 @@ func (d *DB) CreateFindingRetest(ctx context.Context, findingID int64, notes str
 	defer tx.Rollback()
 	var title string
 	var snapshot []byte
-	err = tx.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(name,''),NULLIF(vulnclass,''),'未分类') FROM findings WHERE id=$1`, findingID).Scan(&title)
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(name,''),NULLIF(vulnclass,''),'Unspecified') FROM findings WHERE id=$1`, findingID).Scan(&title)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -114,7 +114,7 @@ func (d *DB) CreateFindingRetest(ctx context.Context, findingID int64, notes str
 		title = string(runes[:100])
 	}
 	c, err := scanConv(tx.QueryRowContext(ctx, `INSERT INTO conversations(agent_key,title) VALUES ($1,$2) RETURNING `+convCols,
-		FindingRetestAgentKey, fmt.Sprintf("复测 #%d · %s", findingID, title)))
+		FindingRetestAgentKey, fmt.Sprintf("Re-test #%d · %s", findingID, title)))
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -125,7 +125,7 @@ func (d *DB) CreateFindingRetest(ctx context.Context, findingID int64, notes str
 	}
 	msg := r.InitialMessage()
 	_, err = tx.ExecContext(ctx, `INSERT INTO conversation_activities(conversation_id,worker,kind,summary,detail) VALUES ($1,$2,'user',$3,$4)`,
-		c.ID, FindingRetestAgentKey, fmt.Sprintf("请复测漏洞 #%d", findingID), msg)
+		c.ID, FindingRetestAgentKey, fmt.Sprintf("Please retest vulnerability #%d", findingID), msg)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -136,9 +136,9 @@ func (d *DB) CreateFindingRetest(ctx context.Context, findingID int64, notes str
 }
 
 func (r *FindingRetest) InitialMessage() string {
-	msg := fmt.Sprintf("请复测漏洞 #%d。先调用 get_finding_retest_context 读取本会话关联的原始证据与约束，再执行针对性验证，最后调用 record_finding_retest_result 保存结论。", r.FindingID)
+	msg := fmt.Sprintf("Please retest vulnerability #%d. First call get_finding_retest_context to read original evidence and constraints tied to this session, then perform targeted validation, and finally call record_finding_retest_result to save the conclusion.", r.FindingID)
 	if r.Notes != "" {
-		msg += "\n\n本次复测补充说明：\n" + r.Notes
+		msg += "\n\nSupplementary notes for this retest:\n" + r.Notes
 	}
 	return msg
 }
@@ -172,7 +172,7 @@ func (d *DB) FindingRetestForConversation(ctx context.Context, conversationID in
 // FailPendingRetestForConversation seals a conversation's unfinished retest when
 // the runner could not even load it — the retest ID is unknown on that path, so
 // the conversation ID is the only handle. Without it a transient read error
-// leaves the row 'pending' forever: the findings list keeps showing 复测中 and
+// leaves the row 'pending' forever: the findings list keeps showing 复测Middle and
 // every later 发起复测 is deduped against a run that is not happening, with only
 // a process restart (RecoverFindingRetests) able to clear it.
 func (d *DB) FailPendingRetestForConversation(conversationID int64, reason string) error {
@@ -194,14 +194,14 @@ func (d *DB) StartFindingRetest(ctx context.Context, id int64) (bool, error) {
 // runtime conversation. Identical retries are safe; a second verdict is refused.
 func (d *DB) RecordFindingRetestResult(ctx context.Context, conversationID int64, verdict, summary, evidence string) error {
 	if verdict != "reproduced" && verdict != "fixed" && verdict != "inconclusive" {
-		return errors.New("verdict 必须为 reproduced / fixed / inconclusive")
+		return errors.New("verdict must be reproduced / fixed / inconclusive")
 	}
 	summary, evidence = strings.TrimSpace(summary), strings.TrimSpace(evidence)
 	if summary == "" || evidence == "" {
-		return errors.New("summary 与 evidence 不能为空；无法确认时说明实际检查及阻塞原因")
+		return errors.New("summary and evidence cannot be empty; if uncertain, specify actual checks performed and blocking reasons")
 	}
 	if len(summary) > 16000 || len(evidence) > 128000 {
-		return errors.New("复测结论过长（summary ≤ 16KB，evidence ≤ 128KB）")
+		return errors.New("Re-test conclusion too long (summary ≤ 16KB, evidence ≤ 128KB)")
 	}
 	res, err := d.ExecContext(ctx, `UPDATE finding_retests SET verdict=$2,summary=$3,evidence=$4
 	WHERE conversation_id=$1 AND status='running' AND (verdict='' OR (verdict=$2 AND summary=$3 AND evidence=$4))`, conversationID, verdict, summary, evidence)
@@ -238,10 +238,7 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 		return err
 	}
 	var finalStatus, verdict string
-	err = tx.QueryRow(`UPDATE finding_retests SET
-	status=CASE WHEN $2='completed' AND verdict='' THEN 'failed' ELSE $2 END,
-	error=CASE WHEN $2='completed' AND verdict='' THEN 'Agent 未保存复测结论，请查看会话后重新复测' ELSE $3 END,
-	finished_at=now() WHERE id=$1 AND status IN ('pending','running') RETURNING status,verdict`, id, status, reason).Scan(&finalStatus, &verdict)
+	err = tx.QueryRow(`UPDATE finding_retests SET status=CASE WHEN $2='completed' AND verdict='' THEN 'failed' ELSE $2 END, error=CASE WHEN $2='completed' AND verdict='' THEN 'Agent failed to save retest conclusion; please review session and retest' ELSE $3 END, finished_at=now() WHERE id=$1 AND status IN ('pending','running') RETURNING status,verdict`, id, status, reason).Scan(&finalStatus, &verdict)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil // A replay must not overwrite a later manual triage decision.
 	}
@@ -249,27 +246,27 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 		return err
 	}
 	if finalStatus == "completed" && verdict == "fixed" {
-		// 走带通知的版本，与人工在详情页改状态共用同一套语义。
+		// 走带通知的Version，与人工在详情页改Status共用同一套语义。
 		//
-		// 此前这里是裸的 UPDATE：复测判「已修复」时状态确实变了，但配了
-		// on_status_change 的渠道完全收不到推送——状态在界面上悄悄变了，
-		// 运维要打开平台才知道。状态更新与推送事件必须一起落库，
-		// SetFindingStatusTx 内部处理了「状态没变就不登记」等细节。
+		// 此前这里是裸的 UPDATE：复测判「Fixed」时Status确实变了，但配了
+		// on_status_change 的渠道完全收不到推送——Status在Boundary面上悄悄变了，
+		// 运维要打开平台才知道。Status更新与推送事件必须一起落库，
+		// SetFindingStatusTx 内部处理了「Status没变就不登记」等细节。
 		// 用 context.Background()：本函数整条都是无 ctx 的旧风格（d.Begin()/
-		// tx.QueryRow/tx.Exec），没有可传递的取消信号，硬加一个 ctx 参数会
-		// 牵动 server 侧调用点与多处测试，超出本次改动的范围。
+		// tx.QueryRow/tx.Exec），没有可传递的取消信号，硬加一个 ctx 参数Will
+		// 牵动 server 侧调用点与多处Test，超出本次改动的范围。
 		if _, _, _, _, err := SetFindingStatusTx(context.Background(), tx, findingID, FindingFixed); err != nil {
 			return err
 		}
 	}
-	// SRC 复测纪律:【连续】2 次完成复测均无法复现(结论为 inconclusive)→
-	// 自动标 false_positive。「连续」= 从最近一次完成的复测往回数,中间出现
-	// reproduced/fixed 即断链重数——一次成功复现应重新建立对 finding 的信任。
-	// 只影响仍处 pending/in_progress 的 finding,人工的 confirmed/处置结论
-	// 不被自动复测覆盖。判误报失败按错误返回,不静默吞掉。
+	// SRC Re-test discipline:【连续】2 次完成复测均无法复现(Conclusion为 inconclusive)→
+	// 自动标 false_positive。「连续」= 从最Near一次完成的复测往回数,Middle间出现
+	// reproduced/fixed 即断链重数——一次成功复现应重New立对 finding 的信Assign。
+	// 只Impact仍处 pending/in_progress 的 finding,人工的 confirmed/处置Conclusion
+	// 不被自动复测覆盖。判False positiveFailed按错误返回,不静默吞掉。
 	if finalStatus == "completed" && verdict == "inconclusive" {
 		var consecutive int
-		// 按时间正序取全部已完成复测的结论,从尾部数连续 inconclusive;
+		// 按时间正序取全部已完成复测的Conclusion,从Footer部数连续 inconclusive;
 		// 当前这条刚在上面 UPDATE 完成,已包含在结果里。
 		rows, err := tx.Query(`SELECT verdict FROM finding_retests
 			WHERE finding_id=$1 AND status='completed' AND verdict <> ''
@@ -313,6 +310,6 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 }
 
 func (d *DB) RecoverFindingRetests() error {
-	_, err := d.Exec(`UPDATE finding_retests SET status='stopped', error='服务重启，复测已中断，请重新发起', finished_at=now() WHERE status IN ('pending','running')`)
+	_, err := d.Exec(`UPDATE finding_retests SET status='stopped', error='Service restart, retest interrupted, please re-initiate', finished_at=now() WHERE status IN ('pending','running')`)
 	return err
 }

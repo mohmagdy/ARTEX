@@ -22,13 +22,13 @@ func resetAdminPassword(dataDir string, input io.Reader) error {
 	}
 	password = strings.TrimSuffix(strings.TrimSuffix(password, "\n"), "\r")
 	if utf8.RuneCountInString(password) < 8 || len(password) > 72 {
-		return fmt.Errorf("密码至少 8 个字符，且不超过 72 字节")
+		return fmt.Errorf("Password must be at least 8 characters and no more")
 	}
 	path, source, err := config.SQLitePath()
 	if err != nil {
 		return err
 	}
-	if source == "默认 SQLite 文件" {
+	if source == "Default SQLite file" {
 		path = filepath.Join(dataDir, "artex.sqlite")
 	}
 	if _, err = os.Stat(path); err != nil {

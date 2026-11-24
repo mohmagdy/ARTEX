@@ -27,7 +27,7 @@ type AgentTrigger struct {
 	TaskTimeoutMessage string     `json:"task_timeout_message"`
 	ToolCallMessage    string     `json:"tool_call_message"`
 	TaskCreateMessage  string     `json:"task_create_message"`
-	ToolNames          []string   `json:"tool_names"` // 选中的工具 key 列表(DB 存 JSON 文本)
+	ToolNames          []string   `json:"tool_names"` // 选Middle的工具 key 列表(DB 存 JSON Text本)
 	LastFire           *time.Time `json:"last_fire,omitempty"`
 }
 
@@ -157,9 +157,9 @@ type TaskEvent struct {
 	VulnClass  string `json:"vulnclass"`   // finding only
 	Severity   string `json:"severity"`    // finding only
 	Tool       string `json:"tool"`        // tool-call only: tool name
-	ToolInput  string `json:"tool_input"`  // tool-call only: 入参(JSON 文本)
-	ToolOutput string `json:"tool_output"` // tool-call only: 返回内容
-	ToolIsErr  bool   `json:"tool_is_err"` // tool-call only: 工具返回是否为错误
+	ToolInput  string `json:"tool_input"`  // tool-call only: 入参(JSON Text本)
+	ToolOutput string `json:"tool_output"` // tool-call only: 返回Content
+	ToolIsErr  bool   `json:"tool_is_err"` // tool-call only: 工具返回是No为错误
 }
 
 // NewFindingsSince returns findings with node id > lastID across all live tasks,

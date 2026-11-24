@@ -121,10 +121,10 @@ func SkillDir() string {
 // SQLitePath selects a local file; no database server or credentials are needed.
 func SQLitePath() (path, source string, err error) {
 	if v := strings.TrimSpace(os.Getenv("ARTEX_DB_PATH")); v != "" {
-		return v, "环境变量 ARTEX_DB_PATH", nil
+		return v, "Environment variable ARTEX_DB_PATH", nil
 	}
 	if v := strings.TrimSpace(Load().Database.Path); v != "" {
-		return v, "配置文件 " + Path() + " (database.path)", nil
+		return v, "Config file." + Path() + " (database.path)", nil
 	}
-	return filepath.Join(BaseDir(), "data", "artex.sqlite"), "默认 SQLite 文件", nil
+	return filepath.Join(BaseDir(), "data", "artex.sqlite"), "Default SQLite file", nil
 }

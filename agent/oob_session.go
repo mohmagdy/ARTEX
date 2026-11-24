@@ -13,10 +13,10 @@ import (
 	"github.com/Autumn-27/artex/internal/oob"
 )
 
-// 票据 01：internal/oob 会话到 oobSession 接缝的适配层。
-// - interactor：地址铸造（无状态），供编排测试打桩；
-// - liveSession：完整会话 = interactor + 轮询泵（StartPolling 回调累积，Poll 取走）。
-// 私钥留在 *oob.Session 内部（内存），本层不做任何序列化。
+// 票据 01：internal/oob Will话到 oobSession 接缝的适配层。
+// - interactor：地址铸造（无Status），供编排Test打桩；
+// - liveSession：完整Will话 = interactor + Polling泵（StartPolling 回调累积，Poll 取走）。
+// 私钥留在 *oob.Session 内部（内存），本层不做Assign何序列化。
 
 // urlClient is the minimal surface of *oob.Session that interactor needs.
 type urlClient interface {
@@ -36,14 +36,14 @@ type interactor struct {
 // Generate returns (probeID, canonicalHost) for one fresh callback address.
 // The official client's URL() mints a unique nonce-prefixed hostname per call;
 // probeID is the first DNS label — the full nonce mapping lives in the
-// hostname itself (回调标识包含完整 nonce 映射，不依赖会话级关联 ID)。
+// hostname itself (回调标识包含完整 nonce 映射，不依赖Will话级关联 ID)。
 func (it *interactor) Generate() (string, string, error) {
 	if it == nil || it.client == nil {
-		return "", "", fmt.Errorf("oob: 会话未初始化")
+		return "", "", fmt.Errorf("oob: session not initialized")
 	}
 	host := it.client.URL()
 	if host == "" {
-		return "", "", fmt.Errorf("oob: 无法生成回调地址，会话可能已关闭")
+		return "", "", fmt.Errorf("oob: Cannot generate callback address; session may be closed")
 	}
 	host = strings.TrimPrefix(host, "https://")
 	host = strings.TrimSuffix(host, "/")
@@ -96,7 +96,7 @@ type pollSource interface {
 // polling pump. Caller owns shutdown via Close (StopPolling → Close).
 func newLiveSession(s *oob.Session, pollInterval time.Duration) (*liveSession, error) {
 	if s == nil {
-		return nil, fmt.Errorf("oob: 会话未初始化")
+		return nil, fmt.Errorf("oob: session not initialized")
 	}
 	return newLiveSessionFrom(s, s, pollInterval)
 }
@@ -107,7 +107,7 @@ func newLiveSession(s *oob.Session, pollInterval time.Duration) (*liveSession, e
 // and the same event must never be attributed twice to a probe or task.
 func newLiveSessionFrom(mint urlClient, src pollSource, pollInterval time.Duration) (*liveSession, error) {
 	if src == nil || mint == nil {
-		return nil, fmt.Errorf("oob: 会话未初始化")
+		return nil, fmt.Errorf("oob: session not initialized")
 	}
 	ls := &liveSession{it: interactor{client: mint}, seen: make(map[string]struct{})}
 	err := src.StartPolling(pollInterval, func(in oob.Interaction) {
@@ -143,7 +143,7 @@ func interactionKey(in oob.Interaction) string {
 
 func (ls *liveSession) Generate() (string, string, error) {
 	if ls.isClosed() {
-		return "", "", fmt.Errorf("oob: 会话已关闭，请让本次 run 分配新的回调地址")
+		return "", "", fmt.Errorf("oob: Session closed; let this run allocate a new callback address")
 	}
 	return ls.it.Generate()
 }
@@ -211,8 +211,8 @@ func (ls *liveSession) Poll(wait time.Duration) ([]OOBInteraction, error) {
 }
 
 var (
-	errNoCompletedPoll = errors.New("oob: 观察窗口内没有完成一次轮询，无法判断是否有交互")
-	errSessionClosed   = errors.New("oob: 会话已关闭，观察窗口未完成")
+	errNoCompletedPoll = errors.New("oob: No completed poll cycle observed in the window; cannot determine interaction")
+	errSessionClosed   = errors.New("oob: session closed, observation window incomplete")
 )
 
 func (ls *liveSession) pollWindowHealth(since time.Time) error {
@@ -280,7 +280,7 @@ func (l *lazySession) ensure() (*liveSession, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.closed {
-		return nil, fmt.Errorf("oob: 会话已关闭")
+		return nil, fmt.Errorf("oob: session closed")
 	}
 	if l.live != nil {
 		return l.live, nil
@@ -333,8 +333,8 @@ func (l *lazySession) Close() error {
 }
 
 // OOBSessionFactory returns a per-run session factory from an oob.Config.
-// 每次调用返回独立的惰性会话；首次 OOB 工具使用才注册，关闭次序
-// StopPolling→Close；私钥只在 *oob.Session 内存中。
+// 每次调用返回独立的惰性Will话；首次 OOB 工具使用才注册，关闭次序
+// StopPolling→Close；私钥只在 *oob.Session 内存Middle。
 func OOBSessionFactory(cfg oob.Config) func() (oobSession, func(), error) {
 	return func() (oobSession, func(), error) {
 		ls := newLazySession(cfg)

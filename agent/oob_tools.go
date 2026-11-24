@@ -15,8 +15,8 @@ import (
 )
 
 // 票据 01：oob_generate / oob_poll 两个 worker 工具。
-// 会话接缝 oobSession 把 internal/oob 的真实 Interactsh 会话隔离在工具层之下：
-// 编排测试用假替身，集成测试（票据 05）用受控 Interactsh 服务。
+// Will话接缝 oobSession 把 internal/oob 的真实 Interactsh Will话隔离在工具层之下：
+// 编排Test用假替身，集成Test（票据 05）用受控 Interactsh Service。
 
 // OOBInteraction is one callback the OOB service recorded for our probes.
 type OOBInteraction struct {
@@ -43,7 +43,7 @@ const (
 	oobMaxWait      = 30 * time.Second
 )
 
-// oobSeededTools 构造 OOB 工具的「seed 目录壳」：nil 会话版本，只用于
+// oobSeededTools 构造 OOB 工具的「seed 目录壳」：nil Will话Version，只用于
 // toolcatalog 读 Name/Description/Schema 入库播种，绝不 Call。
 func (t *ToolSet) oobSeededTools() []actool.CoreTool {
 	return []actool.CoreTool{t.oobGenerate(nil), t.oobPoll(nil)}
@@ -53,9 +53,9 @@ func (t *ToolSet) oobSeededTools() []actool.CoreTool {
 func (t *ToolSet) oobGenerate(s oobSession) actool.CoreTool {
 	return actool.Build(actool.Spec{
 		Name:        "oob_generate",
-		Description: "生成本次执行专用的带外（OOB）回调地址（Interactsh）。用于反序列化、SSRF、SSTI/XXE/文件读取等需要带外确认的验证：把回调域名嵌进 payload 发给目标，再用 oob_poll 查是否收到回调。地址仅本 run 有效；一条验证需要多个独立探测时才生成多个，默认 1 个。",
+		Description: "Generate an out-of-band (OOB) callback address (Interactsh) specific to this execution run. Used for validation requiring out-of-band confirmation such as deserialization, SSRF, SSTI/XXE/file reads: embed the callback domain into the payload sent to the target, then query with oob_poll to check for received callbacks. The address is valid only for this run; generate multiple independent probes only when a single validation requires them, defaulting to 1.",
 		Schema: obj(map[string]any{
-			"count": map[string]any{"type": "integer", "description": "生成个数，默认 1，最多 5"},
+			"count": map[string]any{"type": "integer", "description": "Count to generate, default 1, max 5"},
 		}),
 		Run: func(_ context.Context, in json.RawMessage, _ *actool.ToolContext) (actool.Result, error) {
 			var a struct {
@@ -63,7 +63,7 @@ func (t *ToolSet) oobGenerate(s oobSession) actool.CoreTool {
 			}
 			_ = json.Unmarshal(in, &a)
 			if a.Count < 0 || a.Count > oobMaxAddresses {
-				return actool.Errorf(fmt.Sprintf("count 必须在 1–%d 之间（默认 1）", oobMaxAddresses)), nil
+				return actool.Errorf(fmt.Sprintf("count must be between 1 and %d (default 1)", oobMaxAddresses)), nil
 			}
 			if a.Count == 0 {
 				a.Count = 1
@@ -85,7 +85,7 @@ func (t *ToolSet) oobGenerate(s oobSession) actool.CoreTool {
 			}
 			return jsonResult(map[string]any{
 				"probes": probes,
-				"hint":   "把回调域名嵌入 payload 发送到目标后，用 oob_poll 等待回调；收到回调只是中间证据，仍需按标准卡完成危害取证。",
+				"hint":   "After embedding the callback domain in the payload and sending it to the target, wait for the callback via oob_poll; receiving the callback is only intermediate evidence and still requires completing the exploitation chain per standard cards.",
 			})
 		},
 	})
@@ -97,10 +97,10 @@ func (t *ToolSet) oobPoll(s oobSession) actool.CoreTool {
 	var pending []OOBInteraction
 	return actool.Build(actool.Spec{
 		Name:        "oob_poll",
-		Description: "等待并返回带外回调（配合 oob_generate）。轮询有界等待；只有健康完成的观察窗口才敢下'暂无回调'的结论——服务不可用会明确报 service_unavailable，不要把故障当成目标无漏洞。匹配回调和本轮空窗口会作为带外/否定事实自动写回当前意图；回调只是中间证据，仍需继续验证实际危害，不自动生成 finding 或 severity。",
+		Description: "Wait for and return out-of-band callbacks (paired with oob_generate). Poll with a bounded wait; only a healthy completed observation window warrants concluding 'no callbacks yet'—service unavailability will explicitly report service_unavailable, so do not mistake failures for lack of vulnerabilities. Matching callbacks and empty windows for this round will be automatically written back as out-of-band/negative facts to the current intent; callbacks are intermediate evidence only and still require verification of actual impact, never auto-generating findings or severity.",
 		Schema: obj(map[string]any{
-			"probe_id": str("可选：仅返回指定探测的交互，其他探测交互保留供后续查询"),
-			"wait":     map[string]any{"type": "integer", "description": fmt.Sprintf("等待秒数，默认 %d，最多 %d", int(oobDefaultWait.Seconds()), int(oobMaxWait.Seconds()))},
+			"probe_id": str("Optional: return only interactions for specified probes; keep others for later queries"),
+			"wait":     map[string]any{"type": "integer", "description": fmt.Sprintf("Wait seconds, default %d, max %d", int(oobDefaultWait.Seconds()), int(oobMaxWait.Seconds()))},
 		}),
 		Run: func(_ context.Context, in json.RawMessage, _ *actool.ToolContext) (actool.Result, error) {
 			mu.Lock()
@@ -113,17 +113,17 @@ func (t *ToolSet) oobPoll(s oobSession) actool.CoreTool {
 			wait := oobDefaultWait
 			if a.Wait > 0 {
 				if a.Wait > int(oobMaxWait.Seconds()) {
-					return actool.Errorf(fmt.Sprintf("wait 最多 %d 秒", int(oobMaxWait.Seconds()))), nil
+					return actool.Errorf(fmt.Sprintf("Wait at most %d seconds", int(oobMaxWait.Seconds()))), nil
 				}
 				wait = time.Duration(a.Wait) * time.Second
 			}
 			its, err := s.Poll(wait)
 			if err != nil {
 				outcome := "service_unavailable"
-				summary := "OOB 服务不可用，本轮未证明目标无漏洞"
+				summary := "OOB service unavailable; this round did not prove the target is clean"
 				if errors.Is(err, errNoCompletedPoll) || errors.Is(err, errSessionClosed) {
 					outcome = "observation_incomplete"
-					summary = "OOB 观察窗口未完成，不能判断是否有回调"
+					summary = "OOB observation window incomplete; cannot determine if callback exists"
 				}
 				out := map[string]any{
 					"interactions": []OOBInteraction{},
@@ -132,11 +132,11 @@ func (t *ToolSet) oobPoll(s oobSession) actool.CoreTool {
 				}
 				switch {
 				case errors.Is(err, errSessionClosed):
-					out["hint"] = "本次 OOB 会话已关闭（run 结束或重启失效），观察窗口未完成；继续验证请用 oob_generate 重新分配回调地址。"
+					out["hint"] = "This OOB session is closed (run ended or restarted and invalidated); the observation window is incomplete; to continue validation, use oob_generate to reassign a callback address."
 				case outcome == "service_unavailable":
-					out["hint"] = "OOB 服务当前不可用，不影响其他验证；如需稳定带外验证可在 config.json 的 oob 块配置自建 Interactsh 服务（server_url + token），或稍后重试。"
+					out["hint"] = "OOB service currently unavailable, does not affect other validations; for stable out-of-band validation, configure a custom Interactsh service (server_url + token) in config.json's oob block, or retry later."
 				case outcome == "observation_incomplete":
-					out["hint"] = "观察窗口内没有完成一次轮询，常由 OOB 服务故障引起；可稍后重试，或配置自建 Interactsh 服务（config.json 的 oob 块）。"
+					out["hint"] = "No polling completed within the observation window, often caused by OOB service failures; can retry later or configure a custom Interactsh service (oob block in config.json)."
 				}
 				if id, saveErr := t.recordOOBOutcome(outcome, summary, "", err.Error()); saveErr == nil && id > 0 {
 					out["fact_id"] = id
@@ -160,11 +160,11 @@ func (t *ToolSet) oobPoll(s oobSession) actool.CoreTool {
 				"count":        strconv.Itoa(len(its)),
 			}
 			outcome := "no_interaction"
-			summary := "OOB 观察窗口内暂无回调（不代表目标无漏洞）"
-			detail := fmt.Sprintf("在健康完成的 %s 观察窗口内未收到匹配回调。", wait)
+			summary := "No callbacks received within the OOB observation window (does not imply no vulnerabilities on target)"
+			detail := fmt.Sprintf("No matching callback received within the %s healthy-completion observation window.", wait)
 			if len(its) > 0 {
 				outcome = "progress"
-				summary = fmt.Sprintf("收到 %d 条带外交互（中间证据，尚无最终危害）", len(its))
+				summary = fmt.Sprintf("Received %d interactions with diplomatic evidence (intermediate proof, no confirmed harm yet)", len(its))
 				detail = oobInteractionDetail(its)
 			}
 			evidence := ""
@@ -246,7 +246,7 @@ func (t *ToolSet) recordOOBUnavailable(err error) error {
 	if t == nil || t.ts == nil || t.ownerNode <= 0 {
 		return nil
 	}
-	if _, saveErr := t.recordOOBOutcome("service_unavailable", "OOB 服务不可用，本轮未证明目标无漏洞", "", err.Error()); saveErr != nil {
+	if _, saveErr := t.recordOOBOutcome("service_unavailable", "OOB service unavailable; this round did not prove the target is clean", "", err.Error()); saveErr != nil {
 		return saveErr
 	}
 	return nil

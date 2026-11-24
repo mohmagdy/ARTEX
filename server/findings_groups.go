@@ -29,13 +29,13 @@ func findingPaginationParam(raw string, fallback, upperBound int) int {
 }
 
 // findingFilterFromQuery builds the shared findings filter from a request's
-// query string. 列表 / 分组 / 资产树 / 导出走同一份解析,新增筛选项只改这里。
+// query string. 列表 / 分组 / Asset树 / 导出走同一份解析,新增筛选项只改这里。
 func findingFilterFromQuery(q url.Values) db.FindingFilter {
 	return db.FindingFilter{
 		Severity:  normFilter(q.Get("severity")),
 		Status:    normFilter(q.Get("status")),
 		VulnClass: normFilter(q.Get("vulnclass")),
-		// task_id(独立于会切到「按任务节点」分支的 task 参数):全局表按任务筛选。
+		// task_id(独立于Will切到「按Assign务节点」分支的 task 参数):全局表按Assign务筛选。
 		TaskID:     normFilter(q.Get("task_id")),
 		Query:      q.Get("q"),
 		Sort:       q.Get("sort"),
@@ -43,7 +43,7 @@ func findingFilterFromQuery(q url.Values) db.FindingFilter {
 	}
 }
 
-// findingAssetTree serves the「按资产」view's left-hand tree: every asset that
+// findingAssetTree serves the「按Asset」view's left-hand tree: every asset that
 // carries at least one matching finding, plus the ancestors needed to place it.
 func (s *Server) findingAssetTree(w http.ResponseWriter, r *http.Request) {
 	tree, err := s.m.pg.BuildFindingAssetTree(findingFilterFromQuery(r.URL.Query()))
@@ -55,12 +55,12 @@ func (s *Server) findingAssetTree(w http.ResponseWriter, r *http.Request) {
 }
 
 // foldFindingVulnClassStats 把 stats 的类型分布在呈现层按规范桶合并(票 05):
-// sql_injection / SQL 注入 / SQLi 各自的计数行折叠为「注入类」一行,别名不再
-// 碎片化下拉。逐行 VulnClass 经挖掘方向节的折叠表(agent.SrcFoldVulnClass,
-// 未覆盖写法以归一形自成一桶)映射到桶名,计数与已确认数沿桶累加,Values 回填
-// 桶内原始写法清单供前端把桶选项展开成列表筛选(db 的多值 IN)。
+// sql_injection / SQL injection / SQLi 各自的计数Line折叠为「Injection-like」一Line,别名不再
+// 碎片化下拉。逐Line VulnClass 经Digging direction节的折叠表(agent.SrcFoldVulnClass,
+// 未覆盖Write法以归一形Standalone bucket)映射到桶名,计数与Confirmed数沿桶累加,Values 回填
+// 桶内原始Write法清单供前端把桶选项展开成列表筛选(db 的多值 IN)。
 //
-// 词表只住热载标准文件(ADR-0004):本函数只调折叠入口,不内置任何类型名;
+// 词表只住热载标准Text件(ADR-0004):本函数只调折叠入口,不内置Assign何类型名;
 // db 层保持原始计数可查,FindingStats 结构不在此改动。
 func foldFindingVulnClassStats(st *db.FindingStats) {
 	if len(st.VulnClassCounts) == 0 {
@@ -75,7 +75,7 @@ func foldFindingVulnClassStats(st *db.FindingStats) {
 	for _, row := range st.VulnClassCounts {
 		name := agent.SrcFoldVulnClass(row.VulnClass)
 		if name == "" {
-			continue // 归一后为空的写法不构成桶(与 db 层 vulnclass <> '' 同口径)
+			continue // 归一后为Empty的Write法不构成桶(与 db 层 vulnclass <> '' 同口径)
 		}
 		b, ok := buckets[name]
 		if !ok {
@@ -156,7 +156,7 @@ func (s *Server) deepenFinding(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			writeErr(w, http.StatusRequestEntityTooLarge, "请求正文过大")
+			writeErr(w, http.StatusRequestEntityTooLarge, "Request body too large")
 		} else {
 			writeErr(w, http.StatusBadRequest, "bad json: "+err.Error())
 		}
@@ -199,7 +199,7 @@ func (s *Server) deepenFinding(w http.ResponseWriter, r *http.Request) {
 	audit := db.Activity{
 		Worker:  "system",
 		Kind:    "text",
-		Summary: "人工提交漏洞深入利用意图",
+		Summary: "Manual submission of vulnerability exploitation intent",
 		Detail:  description,
 	}
 	intentID, audit, err := t.Store.AddFindingFollowUpIntent(id, *finding.NodeID, description, audit)

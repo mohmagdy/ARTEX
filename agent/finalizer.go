@@ -155,8 +155,8 @@ func (f *workerFinalizer) Stop(ctx context.Context, msgs []llm.Message) (bool, [
 	}
 	if f.retries >= 2 {
 		f.failed = true
-		return true, nil, "终态验收未通过：后台工具未收束或探测结论未写回"
+		return true, nil, "Final acceptance failed: backend tools did not converge or probe conclusions were not persisted."
 	}
 	f.retries++
-	return false, []string{"结束前请 wait/cancel 尚在运行的工具；把已有结果或失败原因用 record_fact 写回图谱。不要为凑证据发起新探测，不要编造发现。"}, ""
+	return false, []string{"Before ending, wait/cancel any still-running tools; persist existing results or failure reasons via record_fact into the graph. Do not launch new probes to pad evidence; do not fabricate findings."}, ""
 }

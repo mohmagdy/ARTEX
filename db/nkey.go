@@ -16,7 +16,7 @@ func DomainKey(fqdn string) string {
 }
 
 // RootDomain returns the registrable domain (eTLD+1) for a host and whether the
-// host itself IS that apex (§3.1). Edge cases (§3.1 边界处理): an IP literal or a
+// host itself IS that apex (§3.1). Edge cases (§3.1 边Boundary处理): an IP literal or a
 // host publicsuffix can't classify (localhost / internal / non-ICANN TLD) is
 // returned unchanged as its own root with isApex=true — best-effort, never treated
 // as a subdomain.

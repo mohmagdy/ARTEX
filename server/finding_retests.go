@@ -76,7 +76,7 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 	}
 	req.Notes = strings.TrimSpace(req.Notes)
 	if utf8.RuneCountInString(req.Notes) > 4000 {
-		writeErr(w, 400, "复测补充说明最多 4000 个字符")
+		writeErr(w, 400, "Retest notes max 4000 characters")
 		return
 	}
 	f, err := pg.GetFinding(id)
@@ -94,7 +94,7 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a == nil || !a.Enabled {
-		writeErr(w, 409, "漏洞复测 Agent 不存在或未启用，请在 Agent 管理中配置 retester")
+		writeErr(w, 409, "Retest agent missing or disabled; configure retester in Agent Management")
 		return
 	}
 	for _, key := range []string{"get_finding_retest_context", "record_finding_retest_result"} {
@@ -104,7 +104,7 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if t == nil || !t.Enabled || !slices.Contains(t.Agents, a.Key) {
-			writeErr(w, 409, "请为复测 Agent 启用并绑定工具："+key)
+			writeErr(w, 409, "Please enable and bind tools for the retest Agent:"+key)
 			return
 		}
 	}
@@ -113,7 +113,7 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.ctx.Err() != nil {
-		writeErr(w, 503, "服务正在停止")
+		writeErr(w, 503, "Service is stopping")
 		return
 	}
 	retest, conv, created, err := pg.CreateFindingRetest(r.Context(), id, req.Notes)
@@ -143,14 +143,14 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 // arguments cannot redirect a result into a different finding or conversation.
 func (s *Server) findingRetestTools() []actool.CoreTool {
 	return []actool.CoreTool{
-		roTool("get_finding_retest_context", "读取当前复测会话关联的漏洞证据快照、复测状态、补充说明与当前任务约束。无参数，只能读取本会话。",
+		roTool("get_finding_retest_context", "Read the vulnerability evidence snapshot, retest status, supplementary notes, and current task constraints linked to the current retest session. No parameters; reads only this session.",
 			objSchema(map[string]any{}), func(ctx context.Context, _ json.RawMessage) (actool.Result, error) {
 				r, err := s.m.pg.FindingRetestForConversation(ctx, intercept.ConvIDFromContext(ctx))
 				if err != nil {
 					return actool.Errorf(err.Error()), nil
 				}
 				if r == nil {
-					return actool.Errorf("当前会话未关联复测记录，请从漏洞详情发起复测"), nil
+					return actool.Errorf("No retest record linked to this session; initiate retest from vulnerability details"), nil
 				}
 				var constraints []db.Constraint
 				f, err := s.m.pg.GetFinding(r.FindingID)
@@ -167,11 +167,11 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 				}
 				return jsonResult(map[string]any{"retest": r, "current_constraints": constraints})
 			}),
-		wrTool("record_finding_retest_result", "为当前复测会话保存唯一结论；原漏洞证据与报告保持不变。会话成功结束且结论为 fixed 时，系统自动将漏洞状态改为已修复；其他结论保留原状态。必须提供本次实际检查的证据，无法确认时写明阻塞原因。",
+		wrTool("record_finding_retest_result", "Save a unique conclusion for the current retest session; original vulnerability evidence and report remain unchanged. When session ends successfully with conclusion 'fixed', system auto-updates vulnerability status to fixed; other conclusions keep original status. Must provide actual inspection evidence for this run; if uncertain, state the blocking reason.",
 			objSchema(map[string]any{
 				"verdict":  map[string]any{"type": "string", "enum": []string{"reproduced", "fixed", "inconclusive"}},
-				"summary":  strParam("本次复测结论摘要"),
-				"evidence": strParam("Markdown：本次实际步骤、观察、对照、结论依据；无法确认则列出已检查内容和阻塞原因"),
+				"summary":  strParam("Retest conclusion summary"),
+				"evidence": strParam("Markdown: actual steps, observations, comparisons, and conclusion basis; if uncertain, list checked items and blocking reasons"),
 			}, "verdict", "summary", "evidence"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 				var a struct {
 					Verdict  string `json:"verdict"`
@@ -215,16 +215,13 @@ func (s *Server) seedFindingRetester() error {
 		return nil
 	}
 	var id int64
-	err = tx.QueryRow(`INSERT INTO agents(key,name,description,role,builtin,enabled)
-	VALUES ($1,'漏洞复测','从漏洞详情手动启动，读取原证据并保存独立复测结论。','assistant',false,true)
-	ON CONFLICT (key) DO NOTHING RETURNING id`, db.FindingRetestAgentKey).Scan(&id)
+	err = tx.QueryRow(`INSERT INTO agents(key,name,description,role,builtin,enabled)`, db.FindingRetestAgentKey).Scan(&id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 	if id > 0 {
 		var pid int64
-		if err = tx.QueryRow(`INSERT INTO agent_prompts(agent_id,version,template_text,note,updated_by)
-		VALUES ($1,1,$2,'内置默认','system') RETURNING id`, id, agent.RetesterDefaultPrompt).Scan(&pid); err != nil {
+		if err = tx.QueryRow(`INSERT INTO agent_prompts(agent_id, version, template_text, note, updated_by) VALUES ($1, 1, $2, 'Built-in Default', 'system') RETURNING id`, id, agent.RetesterDefaultPrompt).Scan(&pid); err != nil {
 			return err
 		}
 		if _, err = tx.Exec(`UPDATE agents SET updated_at=now(), current_prompt_id=$1 WHERE id=$2`, pid, id); err != nil {
@@ -237,12 +234,12 @@ func (s *Server) seedFindingRetester() error {
 	return tx.Commit()
 }
 
-// reseedRetesterPrompt 把 retester 提示词刷成【当前代码默认】——默认正文新增了「复测纪律
-// （SRC 收取标准）」段落（reproduced 门槛与上报一致、连续 2 次 inconclusive 判误报）。
-// seedFindingRetester 受 finding_retester_seed_v1 守卫且只在首次建 agent 时写提示词,
-// 旧库已 seed 的版本收不到新增内容。以后默认再变就 bump flag。
+// reseedRetesterPrompt 把 retester Prompt词刷成【当前代码默认】——默认Body新增了「Re-test discipline
+// （SRC 收取标准）」段落（reproduced 门槛与上报一致、连续 2 次 inconclusive 判False positive）。
+// seedFindingRetester 受 finding_retester_seed_v1 守卫且只在首次建 agent 时WritePrompt词,
+// 旧库已 seed 的Version收不到新增Content。以后默认再变就 bump flag。
 func (s *Server) reseedRetesterPrompt() {
-	s.reseedPromptToDefault(db.FindingRetestAgentKey, "retester_prompt_src_acceptance_v1", agent.RetesterDefaultPrompt, "复测纪律 SRC 收取标准")
+	s.reseedPromptToDefault(db.FindingRetestAgentKey, "retester_prompt_src_acceptance_v1", agent.RetesterDefaultPrompt, "Re-test discipline SRC collection standard")
 }
 
 func (s *Server) finishRetest(id int64, status, reason string) {

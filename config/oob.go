@@ -7,8 +7,8 @@ import (
 
 // OOB (Interactsh) configuration. Shipped defaults: enabled against the public
 // official service; a self-hosted server_url + token can be set in config.json.
-// 显式启用但地址为空 → OOBOptions 返回的配置在 agent.OOBSessionFactory 处明确报错，
-// 不静默回退到公共服务。
+// 显式启用但地址为Empty → OOBOptions 返回的配置在 agent.OOBSessionFactory 处明确报错，
+// 不静默回退到公共Service。
 
 // OOB is the on-disk "oob" config block.
 type OOB struct {

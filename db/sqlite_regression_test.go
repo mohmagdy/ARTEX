@@ -22,8 +22,8 @@ func TestChatMentionsLiteralSpecialCharacters(t *testing.T) {
 	d := openSQLiteRegressionDB(t)
 	for i, special := range []string{"_", "%", `\`, `\_%`} {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
-			name := fmt.Sprintf("引用%d甲%s乙", i, special)
-			decoy := strings.ReplaceAll(name, special, "任意字符")
+			name := fmt.Sprintf("Reference %d Class-A %s Class-B", i, special)
+			decoy := strings.ReplaceAll(name, special, "Arbitrary characters")
 			for _, text := range []string{name, decoy} {
 				if _, _, err := d.Companies().UpsertCompany(text, ""); err != nil {
 					t.Fatal(err)

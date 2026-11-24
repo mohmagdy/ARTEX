@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
-// 票据 01：oob_generate / oob_poll 工具接缝测试。
-// 用受控假 OOB 会话替身验证工具编排行为——不连公共 Interactsh 实例。
+// 票据 01：oob_generate / oob_poll 工具接缝Test。
+// 用受控假 OOB Will话替身验证工具编排Line为——不连公共 Interactsh 实例。
 
-// fakeSession 是 OOB 会话接缝（oobSession）的模型替身。
+// fakeSession 是 OOB Will话接缝（oobSession）的模型替身。
 type fakeSession struct {
 	url          string
 	generated    []string
@@ -39,7 +39,7 @@ func decode(t *testing.T, raw string) map[string]any {
 	t.Helper()
 	var m map[string]any
 	if err := json.Unmarshal([]byte(raw), &m); err != nil {
-		t.Fatalf("工具输出不是合法 JSON: %v\n%s", err, raw)
+		t.Fatalf("Tool output is not valid JSON: %v\n%s", err, raw)
 	}
 	return m
 }
@@ -49,22 +49,22 @@ func TestOOBGenerateDefaultOneAddress(t *testing.T) {
 	tool := (&ToolSet{}).oobGenerate(fs)
 	res, err := tool.Call(context.Background(), json.RawMessage(`{}`), nil)
 	if err != nil {
-		t.Fatalf("oob_generate 失败: %v", err)
+		t.Fatalf("oob_generate Failed: %v", err)
 	}
 	if len(fs.generated) != 1 {
-		t.Fatalf("默认应生成 1 个探测地址，got %d", len(fs.generated))
+		t.Fatalf("Default should generate 1 probe address, got %d", len(fs.generated))
 	}
 	out := decode(t, res.Flatten())
 	probes, _ := out["probes"].([]any)
 	if len(probes) != 1 {
-		t.Fatalf("应返回 1 个 probe，got %v", out["probes"])
+		t.Fatalf("Should return 1 probe, got %v", out["probes"])
 	}
 	p := probes[0].(map[string]any)
 	if p["domain"] != "xxxx.oast.pro" || p["http_url"] != "http://xxxx.oast.pro" {
 		t.Fatalf("missing domain/http URL: %v", p)
 	}
 	if p["url"] != "u1n.xxxx.oast.pro" && !strings.Contains(p["url"].(string), "xxxx.oast.pro") {
-		t.Fatalf("probe 应含规范主机名，got %v", p)
+		t.Fatalf("Probe should contain canonical hostname, got %v", p)
 	}
 }
 
@@ -73,13 +73,13 @@ func TestOOBGenerateMaxFive(t *testing.T) {
 	tool := (&ToolSet{}).oobGenerate(fs)
 	res, err := tool.Call(context.Background(), json.RawMessage(`{"count":6}`), nil)
 	if err != nil {
-		t.Fatalf("count 超限应返回错误结果而非 Go error: %v", err)
+		t.Fatalf("Count exceeded should return error result, not Go error: %v", err)
 	}
 	if !res.IsError {
-		t.Fatal("count 超过 5 应报错（IsError）")
+		t.Fatal("Count exceeds 5, should trigger IsError")
 	}
 	if len(fs.generated) != 0 {
-		t.Fatal("参数非法时不应生成任何地址")
+		t.Fatal("No address generated when params are invalid")
 	}
 }
 
@@ -93,7 +93,7 @@ func TestOOBGenerateServiceUnavailable(t *testing.T) {
 	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
 	ts := d.Exploration(task.ExplorationID)
 	worker := NewToolSet(ts, "worker-1")
-	intentID, err := ts.AddIntent(map[string]any{"summary": "OOB 初始化失败"}, 1, nil, "planner")
+	intentID, err := ts.AddIntent(map[string]any{"summary": "OOB 初始化Failed"}, 1, nil, "planner")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,11 +101,11 @@ func TestOOBGenerateServiceUnavailable(t *testing.T) {
 	fs := &fakeSession{url: "xxxx.oast.pro", generateErr: context.DeadlineExceeded}
 	result, err := worker.oobGenerate(fs).Call(t.Context(), json.RawMessage(`{}`), nil)
 	if err != nil || result.IsError {
-		t.Fatalf("OOB 初始化失败应作为明确结果返回: %v %s", err, result.Flatten())
+		t.Fatalf("OOB 初始化Failed应作为明确结果返回: %v %s", err, result.Flatten())
 	}
 	out := decode(t, result.Flatten())
 	if out["status"] != "service_unavailable" {
-		t.Fatalf("初始化失败应报 service_unavailable，got %v", out["status"])
+		t.Fatalf("初始化Failed应报 service_unavailable，got %v", out["status"])
 	}
 }
 
@@ -116,16 +116,16 @@ func TestOOBPollReturnsInteractions(t *testing.T) {
 	tool := (&ToolSet{}).oobPoll(fs)
 	res, err := tool.Call(context.Background(), json.RawMessage(`{}`), nil)
 	if err != nil {
-		t.Fatalf("oob_poll 失败: %v", err)
+		t.Fatalf("oob_poll Failed: %v", err)
 	}
 	out := decode(t, res.Flatten())
 	got, _ := out["interactions"].([]any)
 	if len(got) != 1 {
-		t.Fatalf("应返回 1 条交互，got %v", out)
+		t.Fatalf("Should return 1 interaction; got %v", out)
 	}
 	it := got[0].(map[string]any)
 	if it["protocol"] != "dns" || it["probe_id"] != "u1" {
-		t.Fatalf("交互字段不完整: %v", it)
+		t.Fatalf("Interaction fields incomplete: %v", it)
 	}
 }
 
@@ -156,12 +156,12 @@ func TestOOBPollNoInteractions(t *testing.T) {
 	tool := (&ToolSet{}).oobPoll(fs)
 	res, err := tool.Call(context.Background(), json.RawMessage(`{}`), nil)
 	if err != nil {
-		t.Fatalf("oob_poll 失败: %v", err)
+		t.Fatalf("oob_poll Failed: %v", err)
 	}
 	out := decode(t, res.Flatten())
 	got, _ := out["interactions"].([]any)
 	if len(got) != 0 {
-		t.Fatalf("无回调时应返回空数组，got %v", out)
+		t.Fatalf("Should return empty array when no callback, got %v", out)
 	}
 }
 
@@ -169,11 +169,11 @@ func TestOOBPollIncompleteObservationIsNotNoInteraction(t *testing.T) {
 	fs := &fakeSession{url: "xxxx.oast.pro", err: errNoCompletedPoll}
 	res, err := (&ToolSet{}).oobPoll(fs).Call(t.Context(), json.RawMessage(`{}`), nil)
 	if err != nil || res.IsError {
-		t.Fatalf("未完成观察应作为明确结果返回: %v %s", err, res.Flatten())
+		t.Fatalf("Incomplete observation should return as explicit result: %v %s", err, res.Flatten())
 	}
 	out := decode(t, res.Flatten())
 	if out["status"] != "observation_incomplete" {
-		t.Fatalf("未完成观察必须单独成态，不得折为 no_interaction 或服务故障，got %v", out)
+		t.Fatalf("未完成观察必须单独成态，不得折为 no_interaction 或Service故障，got %v", out)
 	}
 }
 
@@ -188,7 +188,7 @@ func TestOOBPollDistinguishesNoInteractionFromServiceUnavailable(t *testing.T) {
 	ts := d.Exploration(task.ExplorationID)
 	worker := NewToolSet(ts, "worker-1")
 	worker.SetTaskID(task.ID)
-	intentID, err := ts.AddIntent(map[string]any{"summary": "OOB 状态区分"}, 1, nil, "planner")
+	intentID, err := ts.AddIntent(map[string]any{"summary": "OOB Status区分"}, 1, nil, "planner")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestOOBPollDistinguishesNoInteractionFromServiceUnavailable(t *testing.T) {
 	noInteraction := &fakeSession{url: "nonce.example.test"}
 	result, err := worker.oobPoll(noInteraction).Call(t.Context(), json.RawMessage(`{"wait":1}`), nil)
 	if err != nil || result.IsError {
-		t.Fatalf("无交互轮询失败: %v %s", err, result.Flatten())
+		t.Fatalf("无交互PollingFailed: %v %s", err, result.Flatten())
 	}
 	noFactID := int64(decode(t, result.Flatten())["fact_id"].(float64))
 	noFact, err := ts.GetNode(noFactID)
@@ -209,17 +209,17 @@ func TestOOBPollDistinguishesNoInteractionFromServiceUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if noPayload["outcome"] != "no_interaction" {
-		t.Fatalf("健康空窗口应为 no_interaction，got %v", noPayload["outcome"])
+		t.Fatalf("Healthy empty window should be no_interaction; got %v", noPayload["outcome"])
 	}
 
 	unavailable := &fakeSession{url: "nonce.example.test", err: context.DeadlineExceeded}
 	result, err = worker.oobPoll(unavailable).Call(t.Context(), json.RawMessage(`{"wait":1}`), nil)
 	if err != nil || result.IsError {
-		t.Fatalf("服务不可用轮询失败: %v %s", err, result.Flatten())
+		t.Fatalf("Service不可用PollingFailed: %v %s", err, result.Flatten())
 	}
 	out := decode(t, result.Flatten())
 	if out["status"] != "service_unavailable" {
-		t.Fatalf("服务故障应明确报 service_unavailable，got %v", out["status"])
+		t.Fatalf("Service故障应明确报 service_unavailable，got %v", out["status"])
 	}
 	unavailableFactID := int64(out["fact_id"].(float64))
 	unavailableFact, err := ts.GetNode(unavailableFactID)
@@ -231,7 +231,7 @@ func TestOOBPollDistinguishesNoInteractionFromServiceUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if unavailablePayload["outcome"] != "service_unavailable" {
-		t.Fatalf("服务故障事实状态错误: %v", unavailablePayload["outcome"])
+		t.Fatalf("Service故障事实Status错误: %v", unavailablePayload["outcome"])
 	}
 }
 
@@ -245,7 +245,7 @@ func TestOOBToolsSeededForWorker(t *testing.T) {
 	for _, key := range []string{"oob_generate", "oob_poll"} {
 		s, ok := byKey[key]
 		if !ok {
-			t.Fatalf("%s 未入 seed 目录", key)
+			t.Fatalf("%s not in seed directory", key)
 		}
 		bound := false
 		for _, a := range s.Agents {
@@ -254,7 +254,7 @@ func TestOOBToolsSeededForWorker(t *testing.T) {
 			}
 		}
 		if !bound {
-			t.Fatalf("%s 应默认绑 worker，got %v", key, s.Agents)
+			t.Fatalf("%s should default to binding worker, got %v", key, s.Agents)
 		}
 	}
 }

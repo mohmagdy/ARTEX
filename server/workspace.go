@@ -102,16 +102,16 @@ func (s *Server) wsList(w http.ResponseWriter, r *http.Request) {
 	defer root.Close()
 	abs, ok := s.wsResolve(r.URL.Query().Get("path"))
 	if !ok {
-		writeErr(w, 400, "非法路径")
+		writeErr(w, 400, "Invalid path.")
 		return
 	}
 	fi, err := root.Stat(abs)
 	if err != nil {
-		writeErr(w, 404, "路径不存在")
+		writeErr(w, 404, "Path missing")
 		return
 	}
 	if !fi.IsDir() {
-		writeErr(w, 400, "不是目录")
+		writeErr(w, 400, "Not a directory.")
 		return
 	}
 	directory, err := root.Open(abs)
@@ -139,7 +139,7 @@ func (s *Server) wsList(w http.ResponseWriter, r *http.Request) {
 			MTime: info.ModTime().UnixMilli(),
 		})
 	}
-	// 目录在前，各自按名称排序。
+	// 目录在前，各自按Name排序。
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Dir != out[j].Dir {
 			return out[i].Dir
@@ -160,16 +160,16 @@ func (s *Server) wsRead(w http.ResponseWriter, r *http.Request) {
 	defer root.Close()
 	abs, ok := s.wsResolve(r.URL.Query().Get("path"))
 	if !ok {
-		writeErr(w, 400, "非法路径")
+		writeErr(w, 400, "Invalid path.")
 		return
 	}
 	fi, err := root.Stat(abs)
 	if err != nil {
-		writeErr(w, 404, "文件不存在")
+		writeErr(w, 404, "File missing")
 		return
 	}
 	if fi.IsDir() {
-		writeErr(w, 400, "是目录，不能作为文件读取")
+		writeErr(w, 400, "Is a directory, cannot read as file")
 		return
 	}
 	if fi.Size() > maxWorkspaceRead {
@@ -206,11 +206,11 @@ func (s *Server) wsWrite(w http.ResponseWriter, r *http.Request) {
 	}
 	abs, ok := s.wsResolve(req.Path)
 	if !ok || abs == "." {
-		writeErr(w, 400, "非法路径")
+		writeErr(w, 400, "Invalid path.")
 		return
 	}
 	if fi, err := root.Stat(abs); err == nil && fi.IsDir() {
-		writeErr(w, 400, "目标是目录")
+		writeErr(w, 400, "Target")
 		return
 	}
 	if err := root.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
@@ -241,7 +241,7 @@ func (s *Server) wsMkdir(w http.ResponseWriter, r *http.Request) {
 	}
 	abs, ok := s.wsResolve(req.Path)
 	if !ok || abs == "." {
-		writeErr(w, 400, "非法路径")
+		writeErr(w, 400, "Invalid path.")
 		return
 	}
 	if err := root.MkdirAll(abs, 0o755); err != nil {
@@ -262,15 +262,15 @@ func (s *Server) wsDelete(w http.ResponseWriter, r *http.Request) {
 	defer root.Close()
 	abs, ok := s.wsResolve(r.URL.Query().Get("path"))
 	if !ok {
-		writeErr(w, 400, "非法路径")
+		writeErr(w, 400, "Invalid path.")
 		return
 	}
 	if abs == "." {
-		writeErr(w, 400, "不能删除工作区根目录")
+		writeErr(w, 400, "Cannot delete workspace")
 		return
 	}
 	if _, err := root.Stat(abs); err != nil {
-		writeErr(w, 404, "路径不存在")
+		writeErr(w, 404, "Path missing")
 		return
 	}
 	if err := root.RemoveAll(abs); err != nil {
@@ -290,12 +290,12 @@ func (s *Server) wsDownload(w http.ResponseWriter, r *http.Request) {
 	defer root.Close()
 	abs, ok := s.wsResolve(r.URL.Query().Get("path"))
 	if !ok {
-		writeErr(w, 400, "非法路径")
+		writeErr(w, 400, "Invalid path.")
 		return
 	}
 	fi, err := root.Stat(abs)
 	if err != nil || fi.IsDir() {
-		writeErr(w, 404, "文件不存在")
+		writeErr(w, 404, "File missing")
 		return
 	}
 	name := filepath.Base(abs)
@@ -303,7 +303,7 @@ func (s *Server) wsDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+sanitizeFilename(name)+"\"; filename*=UTF-8''"+url.PathEscape(name))
 	f, err := root.Open(abs)
 	if err != nil {
-		writeErr(w, 404, "文件不存在")
+		writeErr(w, 404, "File missing")
 		return
 	}
 	defer f.Close()
@@ -320,22 +320,22 @@ func (s *Server) wsUpload(w http.ResponseWriter, r *http.Request) {
 	defer root.Close()
 	dirAbs, ok := s.wsResolve(r.URL.Query().Get("path"))
 	if !ok {
-		writeErr(w, 400, "非法路径")
+		writeErr(w, 400, "Invalid path.")
 		return
 	}
 	if fi, err := root.Stat(dirAbs); err != nil || !fi.IsDir() {
-		writeErr(w, 400, "目标目录不存在")
+		writeErr(w, 400, "Target directory does not exist")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxWorkspaceUpload)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeErr(w, 400, "解析上传失败或超出大小限制："+err.Error())
+		writeErr(w, 400, "Upload parsing failed or exceeded size limit:"+err.Error())
 		return
 	}
 	defer r.MultipartForm.RemoveAll()
 	files := r.MultipartForm.File["file"]
 	if len(files) == 0 {
-		writeErr(w, 400, "缺少上传文件(表单字段 file)")
+		writeErr(w, 400, "Missing uploaded file (form field 'file')")
 		return
 	}
 	saved := 0

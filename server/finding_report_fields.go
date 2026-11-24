@@ -25,10 +25,10 @@ func (s *Server) seedFindingReportFields() {
 	}
 	props := objectProperty(schema, "properties")
 	for name, field := range map[string]any{
-		"description": map[string]any{"type": "string", "description": "漏洞描述（交付文体）：功能如何工作、根因、攻击者能做什么；写已验证事实，不写过程旁白"},
-		"impact":      map[string]any{"type": "string", "description": "漏洞危害（交付文体）：已验证的数据/权限影响，分条量化"},
-		"remediation": map[string]any{"type": "string", "description": "修复建议（交付文体）：可执行的参数级修复，分条"},
-		"session":     map[string]any{"type": "string", "description": "可选：测试账号与会话上下文（角色、账号标识、复验用 Cookie/token、账号来源、隔离方式）"},
+		"description": map[string]any{"type": "string", "description": "Vulnerability description (deliverable style): how the feature works, root cause, attacker capabilities; state verified facts only, no process narration"},
+		"impact":      map[string]any{"type": "string", "description": "Vulnerability Impact (Delivery Format): Verified data/permission impact, quantified per line"},
+		"remediation": map[string]any{"type": "string", "description": "Remediation suggestions (delivery style): executable parameter-level fixes, itemized"},
+		"session":     map[string]any{"type": "string", "description": "Optional: test account and session context (role, account identifier, verification Cookie/token, account source, isolation method)"},
 	} {
 		if _, exists := props[name]; !exists {
 			props[name] = field
@@ -63,5 +63,5 @@ func (s *Server) seedFindingReportFields() {
 		return // concurrent user edit; retry on next startup
 	}
 	_ = s.m.pg.SetSetting(flag, "true")
-	log.Printf("[report] report_finding 已增加交付报告分节字段(一次性)")
+	log.Printf("[report] report_finding now includes delivery report section fields (one-time)")
 }

@@ -30,7 +30,7 @@ func (s *ExplorationStore) BrowserImport(trafficID, url string, assetID int64, c
 		return
 	}
 	if hintID == 0 {
-		p, _ := json.Marshal(map[string]any{"text": "浏览器导入请求（未由 ARTEX 复测，身份头或响应正文可能省略，不能视为完整抓包）：" + url, "traffic_id": trafficID, "traffic_refs": []TrafficRef{{TrafficID: trafficID, Role: "supporting"}}})
+		p, _ := json.Marshal(map[string]any{"text": "Browser import request (not re-tested by ARTEX; identity headers or response body may be omitted; do not treat as full packet capture):" + url, "traffic_id": trafficID, "traffic_refs": []TrafficRef{{TrafficID: trafficID, Role: "supporting"}}})
 		err = tx.QueryRow(`INSERT INTO exploration_nodes(exploration_id,kind,payload,priority,state,origin) VALUES($1,'hint',$2,0,'active','browser') RETURNING id`, s.expID, string(p)).Scan(&hintID)
 		if err != nil {
 			return
@@ -45,7 +45,7 @@ func (s *ExplorationStore) BrowserImport(trafficID, url string, assetID int64, c
 			return
 		}
 		if intentID == 0 {
-			p, _ := json.Marshal(map[string]any{"summary": fmt.Sprintf("检查浏览器导入的接口 %s。先用 traffic_get 读取真实请求/响应（traffic_id=%s），遵守任务约束。导入内容仅为线索，不是已验证漏洞。", url, trafficID), "traffic_id": trafficID, "asset_ids": []int64{assetID}})
+			p, _ := json.Marshal(map[string]any{"summary": fmt.Sprintf("Inspect the imported interface %s. First read actual requests/responses via traffic_get (traffic_id=%s), adhering to task constraints. Imported content is merely a lead, not a verified vulnerability.", url, trafficID), "traffic_id": trafficID, "asset_ids": []int64{assetID}})
 			err = tx.QueryRow(`INSERT INTO exploration_nodes(exploration_id,kind,payload,priority,state,origin) VALUES($1,'intent',$2,10,'open','browser') RETURNING id`, s.expID, string(p)).Scan(&intentID)
 			if err != nil {
 				return

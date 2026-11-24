@@ -23,25 +23,25 @@ const (
 )
 
 // Route 描述一条技术利用路线（GLOSSARY「技术利用路线」）：入口、技术机制、
-// 前置条件与验证路径。全部字段可选、原样落 payload——漏洞结果仍归 vuln_type，
-// route 只是路线上下文（ADR-0006：路线与漏洞结果分开）。
+// 前置条件与验证路径。全部Word段可选、原样落 payload——Vulnerability结果仍归 vuln_type，
+// route 只是路线上下Text（ADR-0006：路线与Vulnerability结果分开）。
 type Route struct {
 	PriorityBasis string   `json:"priority_basis,omitempty"`
-	Family        string   `json:"family"`                  // 技术机制族：deserialization/ssrf/ssti/sqli/组件CVE/文件读写/…
-	Component     string   `json:"component"`               // 涉及组件与版本（可选，已知组件时填）
-	Entry         string   `json:"entry"`                   // 入口：URL/参数/接口
-	Parameter     string   `json:"parameter,omitempty"`     // 相关参数/组件身份；参与稳定路线身份
+	Family        string   `json:"family"`                  // 技术机制族：deserialization/ssrf/ssti/sqli/组件CVE/Text件读Write/…
+	Component     string   `json:"component"`               // 涉及组件与Version（可选，已知组件时填）
+	Entry         string   `json:"entry"`                   // 入口：URL/参数/Interface
+	Parameter     string   `json:"parameter,omitempty"`     // 相关参数/组件Identity；参与稳定路线Identity
 	Prerequisites []string `json:"prerequisites,omitempty"` // 路线成立所需前置条件
-	Hypothesis    string   `json:"hypothesis"`              // 利用假设：为什么认为这条路走得通
+	Hypothesis    string   `json:"hypothesis"`              // Assumption: why this path is viable
 	NextStep      string   `json:"next_step"`               // 下一步验证动作
 	Tested        []string `json:"tested,omitempty"`        // 已测变体（结构化，用于去重）
 	Remaining     []string `json:"remaining,omitempty"`     // 尚未验证的关键假设
-	Outcome       string   `json:"outcome,omitempty"`       // 最近结果：progress/negative/blocked/no_interaction/service_unavailable/insufficient_impact/impact
-	Reason        string   `json:"reason,omitempty"`        // 结果依据（一行）
+	Outcome       string   `json:"outcome,omitempty"`       // 最Near结果：progress/negative/blocked/no_interaction/service_unavailable/insufficient_impact/impact
+	Reason        string   `json:"reason,omitempty"`        // 结果依据（一Line）
 }
 
-// RouteState 是一次执行路线在规划侧可恢复的状态。它来自既有意图/事实 payload，
-// 不另设存储；ID 由任务、入口、机制族与相关组件/参数决定。
+// RouteState 是一次执Line路线在规划侧可Resume的Status。它来自既有Intent/事实 payload，
+// 不另设存储；ID 由Assign务、入口、机制族与相关组件/参数决定。
 type RouteState struct {
 	LatestNodeID    int64
 	ID              string
@@ -105,10 +105,10 @@ func (t *ToolSet) routePriority(it intentItem) (int, error) {
 	}
 	if it.Priority != nil {
 		if *it.Priority < 0 || *it.Priority > 10 {
-			return 0, fmt.Errorf("priority 必须在 0-10 范围内")
+			return 0, fmt.Errorf("priority must be within 0-10 range")
 		}
 		if it.Route != nil && *it.Priority != priority && strings.TrimSpace(it.PriorityReason) == "" {
-			return 0, fmt.Errorf("调整路线默认优先级 %d 必须提供 priority_reason", priority)
+			return 0, fmt.Errorf("Adjust route default priority %d must provide priority_reason", priority)
 		}
 		priority = *it.Priority
 	}
@@ -295,20 +295,20 @@ func removeTestedHypotheses(remaining, tested []string) []string {
 func routeSchema() map[string]any {
 	return map[string]any{
 		"type":        "object",
-		"description": "技术利用路线（可选，单条意图一条路线；批量时放各元素内）。family/entry 与关键 component/parameter 共同决定稳定身份：同一路线改 summary、payload 或换意图 id 不会重置预算。",
+		"description": "Technical exploitation path (optional, one path per intent; for batch intents, place inside each element). The combination of family/entry and key component/parameter determines stable identity: changing summary, payload, or intent id within the same path does not reset the budget.",
 		"properties": map[string]any{
-			"priority_basis": str("优先级依据：intermediate_evidence / controllable_input / component_chain / stack_guess。前三项须以 parent_ids 中的实际证据锚定同一真实入口（事实 route.entry 或产生它的意图 route.entry），否则按低优先级处理。"),
-			"family":         str("技术机制族（开放词表：deserialization/ssrf/ssti/sqli/组件CVE/文件读写/命令执行等）"),
-			"component":      str("涉及组件与版本；未知/自定义代码可写 custom:<名称>"),
-			"entry":          str("真实入口 URL/参数/接口"),
-			"parameter":      str("相关参数或组件身份（可选，但同一入口下有多个参数时应填）"),
-			"prerequisites":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "路线成立所需的前置条件（可选，逐条可证伪）"},
-			"hypothesis":     str("利用假设：为什么认为这条路走得通"),
-			"next_step":      str("下一步具体验证动作"),
-			"tested":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "已测变体（结构化，用于避免重复 payload）"},
-			"remaining":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "尚未验证的关键假设/变体"},
-			"outcome":        str("最近结果（可选）：progress/negative/blocked/no_interaction/service_unavailable/observation_incomplete/insufficient_impact/prerequisite_disproved/variants_exhausted/impact。结论性结果请同时写成 fact（带 route 与 outcome），供续探预算读取。"),
-			"reason":         str("结果依据（一行，可选）"),
+			"priority_basis": str("Priority basis: intermediate_evidence / controllable_input / component_chain / stack_guess. First three must anchor to the same real entry point via actual evidence in parent_ids (fact route.entry or the intent producing it), otherwise treat as low priority."),
+			"family":         str("Technical mechanism families (open vocabulary: deserialization/ssrf/ssti/sqli/component CVE/file I/O/command execution, etc.)"),
+			"component":      str("Components and versions involved; unknown/custom code can use custom:<name>"),
+			"entry":          str("Real entry URL/parameters/interface"),
+			"parameter":      str("Related parameters or component identity (optional, but fill if multiple parameters exist under the same entry)"),
+			"prerequisites":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Prerequisites for route validity (optional, each falsifiable)"},
+			"hypothesis":     str("Assumption: why this path is viable"),
+			"next_step":      str("Next concrete verification action"),
+			"tested":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Tested variants (structured to avoid duplicate payloads)"},
+			"remaining":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Unverified assumptions or variants"},
+			"outcome":        str("Recent results (optional): progress/negative/blocked/no_interaction/service_unavailable/observation_incomplete/insufficient_impact/prerequisite_disproved/variants_exhausted/impact. Write conclusive results as fact (with route and outcome) for continuation budget reads."),
+			"reason":         str("Rationale (one line, optional)"),
 		},
 	}
 }
@@ -537,7 +537,7 @@ func (t *ToolSet) routeStates() map[string]*RouteState {
 				st.TypeCapReached = true
 				st.Stopped = true
 				st.Outcome = "type_cap_reached"
-				st.Reason = fmt.Sprintf("漏洞类型「%s」已达同类上限，路线不再续探", vt)
+				st.Reason = fmt.Sprintf("Vulnerability type '%s' reached its limit for this class; route no longer continues", vt)
 			}
 		}
 	}
@@ -625,7 +625,7 @@ func (t *ToolSet) applyRouteInformationRounds(states map[string]*RouteState) {
 		for _, st := range states {
 			st.Stopped = true
 			st.Outcome = routeOutcomeGlobalControl
-			st.Reason = "任务已暂停或处于终态，路线不再续探"
+			st.Reason = "Task paused or terminal, route no longer explored"
 		}
 		return
 	}
@@ -633,7 +633,7 @@ func (t *ToolSet) applyRouteInformationRounds(states map[string]*RouteState) {
 		for _, st := range states {
 			st.Stopped = true
 			st.Outcome = routeOutcomeGlobalControl
-			st.Reason = "任务已到达截止时间，路线不再续探"
+			st.Reason = "Task reached deadline; route no longer explored"
 		}
 		return
 	}
@@ -838,7 +838,7 @@ func (t *ToolSet) routeContinuation(st *RouteState, it intentItem) error {
 			cap = routeCap()
 		}
 		if count >= cap {
-			return fmt.Errorf("入口/机制路线已执行 %d/%d 次，达到共享上限", count, cap)
+			return fmt.Errorf("Entry/mechanism route executed %d/%d times; shared limit reached", count, cap)
 		}
 	}
 	if st == nil {
@@ -852,22 +852,22 @@ func (t *ToolSet) routeContinuation(st *RouteState, it intentItem) error {
 	}
 	cap := st.Cap
 	if st.TypeCapReached {
-		return fmt.Errorf("路线 %s 的目标漏洞类型已达同类上限：既有类型上限优先，不再续探该路线；请改用 record_fact 记录观察或转向其他未触顶类型", st.ID)
+		return fmt.Errorf("Route %s has reached its cap for vulnerability type: existing type cap takes priority, no further probing on this route; use record_fact to log observations or pivot to other un-capped types.", st.ID)
 	}
 	if st.Stopped {
-		return fmt.Errorf("路线 %s 已确定停止（%s）：不要继续派意图；请记录新的独立机制或换方向", st.ID, firstNonEmpty(st.Reason, st.Outcome))
+		return fmt.Errorf("Route %s stopped (%s): stop dispatching intents; record a new independent mechanism or change direction.", st.ID, firstNonEmpty(st.Reason, st.Outcome))
 	}
 	if st.Intents >= cap {
-		return fmt.Errorf("路线 %s 已执行 %d/%d 次，达到上限：不要再换 summary/payload 重试；请换入口/机制，或把新增证据记成 fact 交给规划者", st.ID, st.Intents, cap)
+		return fmt.Errorf("Route %s executed %d/%d times, reached limit: do not retry by changing summary/payload; instead change the entry point/mechanism or record new evidence as facts for", st.ID, st.Intents, cap)
 	}
 	if st.Intents > 0 {
 		parentIDs := pidList(it.ParentIDs)
 		hasNewTested := hasUnseenRouteValues(it.Route.Tested, st.Tested)
 		if st.InformationFree >= routeMaxInformationFree && len(parentIDs) == 0 && !hasNewTested {
-			return fmt.Errorf("路线 %s 连续 %d 轮没有新增事实/发现或新 tested 变体：必须换方向，不能再派同路线意图", st.ID, st.InformationFree)
+			return fmt.Errorf("Route '%s' has gone %d rounds without new facts/findings or new tested variants: must switch direction; do not dispatch same-route intents again.", st.ID, st.InformationFree)
 		}
 		if len(parentIDs) == 0 && !hasNewTested {
-			return fmt.Errorf("路线 %s 已有执行记录，新增意图必须带 parent_ids（此前未用于该路线的新增 fact/finding）或尚未出现过的 tested 变体；换 summary/next_step/机制拼写/意图 id 不算信息增量", st.ID)
+			return fmt.Errorf("Path %s already has execution records; new intents must include parent_ids (previously unused new facts/findings for this path) or tested variants not yet seen; changing summary/next_step/mechanism spelling/intent id does not count as information increment.", st.ID)
 		}
 		// A continuation must be backed by a fact that is not already the basis of
 		// an earlier attempt. The parent set is the planner's structured claim of
@@ -929,7 +929,7 @@ func (t *ToolSet) routeContinuation(st *RouteState, it intentItem) error {
 				}
 			}
 			if !hasNew {
-				return fmt.Errorf("续跑路线 %s 没有新增事实作依据：parent_ids 必须包含此前未用于该路线且带实质信息增量的 fact/finding（no_interaction/service_unavailable 不算）；换措辞不算信息增量", st.ID)
+				return fmt.Errorf("Continuing path %s lacks new facts as basis: parent_ids must include facts/findings previously unused for this path that carry substantive information increment (no_interaction/service_unavailable do not count); rewording does not count as information increment.", st.ID)
 			}
 		}
 	}

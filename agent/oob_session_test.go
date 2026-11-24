@@ -7,10 +7,10 @@ import (
 	"time"
 )
 
-// 票据 01：真实 Interactsh 会话到 oobSession 接缝的适配器测试。
-// 不连公共 Interactsh 服务；验证“注册失败明确报错”与唯一探测地址语义。
+// 票据 01：真实 Interactsh Will话到 oobSession 接缝的适配器Test。
+// 不连公共 Interactsh Service；验证“注册Failed明确报错”与唯一探测地址语义。
 
-// fakeURLClient 是 urlClient 接口的替身，按序吐出预设主机名。
+// fakeURLClient 是 urlClient Interface的替身，按序吐出预设主机名。
 type fakeURLClient struct {
 	urls []string
 	i    int
@@ -40,44 +40,44 @@ func TestInteractorGenerateUniqueProbes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if id1 == id2 {
-		t.Fatalf("两次 Generate 应产出不同 probe_id: %s vs %s", id1, id2)
+		t.Fatalf("Two Generate calls should produce different probe_id: %s vs %s", id1, id2)
 	}
 	if host1 != "u1.xxxx.oast.pro" || host2 != "u2.xxxx.oast.pro" {
-		t.Fatalf("探测地址透传失败: %s %s", host1, host2)
+		t.Fatalf("探测地址透传Failed: %s %s", host1, host2)
 	}
 	// probe_id 是主机名首段（完整 nonce 映射，不只靠 correlation ID 关联）。
 	if got := strings.SplitN(host1, ".", 2)[0]; got != id1 {
-		t.Fatalf("probe_id 应为主机名首段: id=%s host=%s", id1, host1)
+		t.Fatalf("probe_id must match the first segment of the hostname: id=%s host=%s", id1, host1)
 	}
 }
 
 func TestInteractorNilSafety(t *testing.T) {
 	var it *interactor
 	if id, host, err := it.Generate(); err == nil || id != "" || host != "" {
-		t.Fatalf("nil interactor Generate 应返回空: %q %q", id, host)
+		t.Fatalf("nil interactor Generate should return empty: %q %q", id, host)
 	}
 	if err := it.Close(); err != nil {
-		t.Fatalf("nil interactor Close 应安全: %v", err)
+		t.Fatalf("nil interactor Close should be safe: %v", err)
 	}
 }
 
 func TestOOBDisabledByConfig(t *testing.T) {
-	// 会话为 nil 时 worker 不应挂 oob_generate/oob_poll 工具（禁用/未装配即不存在）。
+	// Will话为 nil 时 worker 不应挂 oob_generate/oob_poll 工具（Disable/未装配即不存在）。
 	if tools := oobTools(nil); len(tools) != 0 {
-		t.Fatalf("无会话时应返回空工具集，got %d", len(tools))
+		t.Fatalf("No session should return empty toolset, got %d", len(tools))
 	}
 }
 
 func TestProbeIDUsesFullCallbackHost(t *testing.T) {
 	full := "c0ffeesessionnonce.example.test"
 	if got := probeIDForInteraction(full, "A? unrelated.example.test"); got != "c0ffeesessionnonce" {
-		t.Fatalf("应以完整回调主机名的首段关联探测，got %q", got)
+		t.Fatalf("Associate probe with the first segment of the full callback hostname, got %q", got)
 	}
 	if got := probeIDForInteraction("", "GET / HTTP/1.1\r\nHost: c0ffeesessionnonce.example.test\r\n\r\n"); got != "c0ffeesessionnonce" {
-		t.Fatalf("FullId 缺失时应从原始请求回退取回调主机名，got %q", got)
+		t.Fatalf("FullId missing; falling back to original request to extract callback hostname, got %q", got)
 	}
 	if got := probeIDForInteraction("", ""); got != "" {
-		t.Fatalf("无主机名时不得伪造 probe_id，got %q", got)
+		t.Fatalf("Without hostname, probe_id must not be forged, got %q", got)
 	}
 }
 
@@ -90,7 +90,7 @@ func TestLiveSessionPollReportsServiceFailure(t *testing.T) {
 		},
 	}
 	if _, got := ls.Poll(10 * time.Millisecond); !errors.Is(got, want) {
-		t.Fatalf("轮询故障应返回错误而不是健康空窗口，got %v", got)
+		t.Fatalf("Polling故障应返回错误而不是健康Empty窗口，got %v", got)
 	}
 }
 
@@ -102,10 +102,10 @@ func TestLiveSessionPollRequiresCompletedObservation(t *testing.T) {
 		},
 	}
 	if _, err := ls.Poll(10 * time.Millisecond); !errors.Is(err, errNoCompletedPoll) {
-		t.Fatalf("尚未完成观察必须明确为不可判断，got %v", err)
+		t.Fatalf("Observation not yet complete must be marked as inconclusive, got %v", err)
 	}
 	if err := ls.pollWindowHealth(time.Now().Add(-time.Second)); !errors.Is(err, errNoCompletedPoll) {
-		t.Fatalf("没有完成轮询的窗口必须标识为未观察，got %v", err)
+		t.Fatalf("没有完成Polling的窗口必须标识为未观察，got %v", err)
 	}
 }
 
@@ -118,10 +118,10 @@ func TestLiveSessionPollHealthyEmptyWindow(t *testing.T) {
 	}
 	its, err := ls.Poll(20 * time.Millisecond)
 	if err != nil {
-		t.Fatalf("健康空窗口不应报错: %v", err)
+		t.Fatalf("Health empty window should not error: %v", err)
 	}
 	if len(its) != 0 {
-		t.Fatalf("健康空窗口应返回空交互: %v", its)
+		t.Fatalf("Health empty window should return empty interaction: %v", its)
 	}
 }
 
@@ -134,7 +134,7 @@ func TestLiveSessionPollIgnoresHistoricalFailure(t *testing.T) {
 		},
 	}
 	if _, err := ls.Poll(10 * time.Millisecond); err != nil {
-		t.Fatalf("历史错误不应污染当前健康窗口: %v", err)
+		t.Fatalf("Historical errors should not pollute current health window: %v", err)
 	}
 }
 
@@ -147,6 +147,6 @@ func TestLiveSessionPollReturnsCurrentWindowFailure(t *testing.T) {
 		},
 	}
 	if _, err := ls.Poll(10 * time.Millisecond); !errors.Is(err, want) {
-		t.Fatalf("窗口内故障应报服务不可用，got %v", err)
+		t.Fatalf("窗口内故障应报Service不可用，got %v", err)
 	}
 }

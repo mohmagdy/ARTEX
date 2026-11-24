@@ -5,7 +5,7 @@ import (
 )
 
 // builtinTaskTemplateNames are the shipped presets seeded on every startup.
-var builtinTaskTemplateNames = []string{"单域名全量渗透", "批量资产全量渗透", "资产梳理"}
+var builtinTaskTemplateNames = []string{"Single domain full-scale penetration", "Full-scale penetration for batch assets", "asset inventory"}
 
 // mustOpenSeed opens a fresh temp DB (schema + seeds applied, same as startup).
 func mustOpenSeed(t *testing.T) *DB {
@@ -62,12 +62,12 @@ func TestSeedTaskTemplates(t *testing.T) {
 		if template.CategoryID == nil {
 			t.Fatalf("builtin template %q has no category", name)
 		}
-		if got := findTaskCategory(t, d, "渗透测试"); name != "资产梳理" && got == nil {
-			t.Fatalf("category %q missing", "渗透测试")
+		if got := findTaskCategory(t, d, "Penetration test"); name != "asset inventory" && got == nil {
+			t.Fatalf("category %q missing", "Penetration test")
 		}
 	}
-	if got := findTaskCategory(t, d, "资产梳理"); got == nil {
-		t.Fatal(`category "资产梳理" missing`)
+	if got := findTaskCategory(t, d, "asset inventory"); got == nil {
+		t.Fatal(`category "asset inventory" missing`)
 	}
 }
 
@@ -76,16 +76,16 @@ func TestSeedTaskTemplates(t *testing.T) {
 func TestSeedTaskTemplatesIdempotent(t *testing.T) {
 	d := mustOpenSeed(t)
 
-	edited := findTaskTemplate(t, d, "单域名全量渗透")
+	edited := findTaskTemplate(t, d, "Single domain full-scale penetration")
 	if edited == nil {
 		t.Fatal("template to edit missing")
 	}
-	deleted := findTaskTemplate(t, d, "资产梳理")
+	deleted := findTaskTemplate(t, d, "asset inventory")
 	if deleted == nil {
 		t.Fatal("template to delete missing")
 	}
 
-	newGoal := "用户自定义的目标文案"
+	newGoal := "User-defined target copy"
 	if _, err := d.PatchTaskTemplate(edited.ID, TaskTemplatePatch{Goal: &newGoal}); err != nil {
 		t.Fatalf("patch template: %v", err)
 	}
@@ -97,10 +97,10 @@ func TestSeedTaskTemplatesIdempotent(t *testing.T) {
 		t.Fatalf("re-seed: %v", err)
 	}
 
-	if got := findTaskTemplate(t, d, "单域名全量渗透"); got == nil || got.Goal != newGoal {
+	if got := findTaskTemplate(t, d, "Single domain full-scale penetration"); got == nil || got.Goal != newGoal {
 		t.Fatalf("re-seed overwrote user edit: %+v", got)
 	}
-	if got := findTaskTemplate(t, d, "资产梳理"); got == nil {
+	if got := findTaskTemplate(t, d, "asset inventory"); got == nil {
 		t.Fatal("re-seed did not restore deleted builtin template")
 	}
 
@@ -129,8 +129,8 @@ func TestSeedTaskTemplatesUserEditNotClobbered(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first open: %v", err)
 	}
-	newGoal := "用户自定义的目标文案"
-	if template := findTaskTemplate(t, d, "批量资产全量渗透"); template != nil {
+	newGoal := "User-defined target copy"
+	if template := findTaskTemplate(t, d, "Full-scale penetration for batch assets"); template != nil {
 		if _, err := d.PatchTaskTemplate(template.ID, TaskTemplatePatch{Goal: &newGoal}); err != nil {
 			t.Fatalf("patch: %v", err)
 		}
@@ -144,7 +144,7 @@ func TestSeedTaskTemplatesUserEditNotClobbered(t *testing.T) {
 		t.Fatalf("second open: %v", err)
 	}
 	defer d2.Close()
-	if got := findTaskTemplate(t, d2, "批量资产全量渗透"); got == nil || got.Goal != newGoal {
+	if got := findTaskTemplate(t, d2, "Full-scale penetration for batch assets"); got == nil || got.Goal != newGoal {
 		t.Fatalf("second open overwrote user edit: %+v", got)
 	}
 }

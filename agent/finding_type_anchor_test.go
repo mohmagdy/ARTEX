@@ -8,11 +8,11 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
-// 上报期类型归属（票 01：意图锚定 / 明确不收类型拒收 / 目录外放行）的入口级
-// 测试。seam 与 finding_cap_test.go 相同：report_finding 工具入口 + internal/testdb
+// 上报期类型归属（票 01：Intent锚定 / 明确No charge类型拒收 / 目录外Allow）的入口级
+// Test。seam 与 finding_cap_test.go 相同：report_finding 工具入口 + internal/testdb
 // 临时库隔离。
 
-// typeAnchorToolSet 建任务并返回接好探索存储与 taskID 的上报工具集。
+// typeAnchorToolSet 建Assign务并返回接好探索存储与 taskID 的上报工具集。
 func typeAnchorToolSet(t *testing.T) (*ToolSet, *db.DB) {
 	t.Helper()
 	d := testDB(t)
@@ -28,10 +28,10 @@ func typeAnchorToolSet(t *testing.T) (*ToolSet, *db.DB) {
 	return ts, d
 }
 
-// anchorIntent 建一条带类型锚定的意图，返回意图 id。
+// anchorIntent 建一条带类型锚定的Intent，返回Intent id。
 func anchorIntent(t *testing.T, ts *ToolSet, vulnType string) int64 {
 	t.Helper()
-	payload := map[string]any{"summary": "验证 " + vulnType + " 的存在与影响"}
+	payload := map[string]any{"summary": "Verify" + vulnType + "Existence and impact"}
 	if vulnType != "" {
 		payload["vuln_type"] = vulnType
 	}
@@ -42,16 +42,16 @@ func anchorIntent(t *testing.T, ts *ToolSet, vulnType string) int64 {
 	return id
 }
 
-// anchorReport 调用 report_finding，返回工具输出全文；成功时同时返回落库行。
+// anchorReport 调用 report_finding，返回工具输出全Text；成功时同时返回落库Line。
 func anchorReport(t *testing.T, ts *ToolSet, d *db.DB, body map[string]any) (string, *db.DBFinding) {
 	t.Helper()
 	if _, ok := body["severity"]; !ok {
 		body["severity"] = "medium"
 	}
-	body["summary"] = "已验证的类型归属产出"
-	body["description"] = "功能与根因"
-	body["impact"] = "已验证影响"
-	body["remediation"] = "修复建议"
+	body["summary"] = "Verified type ownership output"
+	body["description"] = "Functionality and root cause"
+	body["impact"] = "Impact verified"
+	body["remediation"] = "Remediation Advice"
 	raw, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func anchorReport(t *testing.T, ts *ToolSet, d *db.DB, body map[string]any) (str
 	}
 	lines := strings.SplitN(out, "\n", 2)
 	if len(lines) != 2 {
-		t.Fatalf("成功输出缺少 JSON 行: %s", out)
+		t.Fatalf("Successfully outputted missing JSON line: %s", out)
 	}
 	var recorded db.RecordedFinding
 	if err := json.Unmarshal([]byte(lines[1]), &recorded); err != nil {
@@ -77,112 +77,112 @@ func anchorReport(t *testing.T, ts *ToolSet, d *db.DB, body map[string]any) (str
 		t.Fatal(err)
 	}
 	if f == nil {
-		t.Fatalf("finding %d 未落库", recorded.FindingID)
+		t.Fatalf("Finding %d not persisted to database", recorded.FindingID)
 	}
 	return out, f
 }
 
-// TestReportFindingTypeAnchoredToIntent 规则①：意图带 vuln_type 时，空
-// vulnclass 取意图类型；别名写法折叠后与意图一致即通过；不一致拒收并
+// TestReportFindingTypeAnchoredToIntent 规则①：Intent带 vuln_type 时，Empty
+// vulnclass 取Intent类型；别名Write法折叠后与Intent一致即通过；不一致拒收并
 // 引导补强/记录事实。
 func TestReportFindingTypeAnchoredToIntent(t *testing.T) {
 	ts, d := typeAnchorToolSet(t)
-	intentID := anchorIntent(t, ts, "注入类")
+	intentID := anchorIntent(t, ts, "Injection-like")
 
-	// 空 vulnclass → 取意图类型。
-	if got, f := anchorReport(t, ts, d, map[string]any{"intent_id": intentID}); f == nil || f.VulnClass != "注入类" {
-		t.Fatalf("空 vulnclass 未取意图类型: %s", got)
+	// Empty vulnclass → 取Intent类型。
+	if got, f := anchorReport(t, ts, d, map[string]any{"intent_id": intentID}); f == nil || f.VulnClass != "Injection-like" {
+		t.Fatalf("Empty vulnclass 未取Intent类型: %s", got)
 	}
-	// 别名写法（SQLi → 注入类）与意图同桶 → 通过且落库为规范名。
-	if got, f := anchorReport(t, ts, d, map[string]any{"intent_id": intentID, "vulnclass": "SQLi"}); f == nil || f.VulnClass != "注入类" {
-		t.Fatalf("别名写法未折叠为规范名: %s", got)
+	// 别名Write法（SQLi → Injection-like）与Intent同桶 → 通过且落库为规范名。
+	if got, f := anchorReport(t, ts, d, map[string]any{"intent_id": intentID, "vulnclass": "SQLi"}); f == nil || f.VulnClass != "Injection-like" {
+		t.Fatalf("Alias syntax not folded to canonical name: %s", got)
 	}
-	// 与意图不同桶 → 拒收，文案含两个类型名与引导。
-	got, f := anchorReport(t, ts, d, map[string]any{"intent_id": intentID, "vulnclass": "越权"})
+	// 与Intent不同桶 → 拒收，Text案含两个类型名与引导。
+	got, f := anchorReport(t, ts, d, map[string]any{"intent_id": intentID, "vulnclass": "Privilege"})
 	if f != nil {
-		t.Fatalf("类型不一致的上报未被拒收: %s", got)
+		t.Fatalf("Mismatched type report not rejected: %s", got)
 	}
-	for _, want := range []string{"类型归属不符", "注入类", "越权", "补强已有 finding", "注出一条真实数据"} {
+	for _, want := range []string{"Type mismatch", "Injection-like", "Privilege", "Strengthen existing finding", "Note one real datum"} {
 		if !strings.Contains(got, want) {
-			t.Fatalf("拒收文案缺少要素 %q: %s", want, got)
+			t.Fatalf("Rejection copy missing element %q: %s", want, got)
 		}
 	}
 }
 
 func TestReportFindingWorkerIntentCannotBeBypassed(t *testing.T) {
 	ts, d := typeAnchorToolSet(t)
-	intentID := anchorIntent(t, ts, "注入类")
+	intentID := anchorIntent(t, ts, "Injection-like")
 	reconID := anchorIntent(t, ts, "")
 	ts.SetOwnerNode(intentID)
 	for _, body := range []map[string]any{
-		{"vulnclass": "越权"},
-		{"intent_id": reconID, "vulnclass": "越权"},
+		{"vulnclass": "Privilege"},
+		{"intent_id": reconID, "vulnclass": "Privilege"},
 	} {
 		if got, f := anchorReport(t, ts, d, body); f != nil {
-			t.Fatalf("worker 绕过了当前意图的类型约束: %s", got)
+			t.Fatalf("worker 绕过了当前Intent的类型约束: %s", got)
 		}
 	}
-	if got, f := anchorReport(t, ts, d, map[string]any{}); f == nil || f.VulnClass != "注入类" {
-		t.Fatalf("worker 省略 intent_id 未继承当前意图类型: %s", got)
+	if got, f := anchorReport(t, ts, d, map[string]any{}); f == nil || f.VulnClass != "Injection-like" {
+		t.Fatalf("worker 省略 intent_id 未继承当前Intent类型: %s", got)
 	}
 }
 
-// TestReportFindingUncollectedTypeRejected 规则②：collect: false 的明确不收
-// 类型（无论有无意图锚定）一律拒收，并引用目录里的 stop 文案。
+// TestReportFindingUncollectedTypeRejected 规则②：collect: false 的明确No charge
+// 类型（无论有无Intent锚定）一律拒收，并Cite目录里的 stop Text案。
 func TestReportFindingUncollectedTypeRejected(t *testing.T) {
 	ts, d := typeAnchorToolSet(t)
 
-	// 无意图：直接上报明确不收类型。
-	got, f := anchorReport(t, ts, d, map[string]any{"vulnclass": "短信轰炸与无频控发码"})
+	// 无Intent：直接上报明确No charge类型。
+	got, f := anchorReport(t, ts, d, map[string]any{"vulnclass": "SMS bombing and unthrottled code issuance"})
 	if f != nil {
-		t.Fatalf("明确不收类型未被拒收: %s", got)
+		t.Fatalf("明确No charge类型未被拒收: %s", got)
 	}
-	for _, want := range []string{"不在 SRC 收取范围", "record_fact"} {
+	for _, want := range []string{"Outside SRC collection scope", "record_fact"} {
 		if !strings.Contains(got, want) {
-			t.Fatalf("拒收文案缺少要素 %q: %s", want, got)
+			t.Fatalf("Rejection copy missing element %q: %s", want, got)
 		}
 	}
-	// 别名写法同样拒收（折叠后命中 collect: false 条目）。
-	if got, f := anchorReport(t, ts, d, map[string]any{"vulnclass": "仅凭状态码"}); f != nil {
-		t.Fatalf("明确不收类型的别名写法未被拒收: %s", got)
+	// 别名Write法同样拒收（折叠后命Middle collect: false 条目）。
+	if got, f := anchorReport(t, ts, d, map[string]any{"vulnclass": "仅凭Status码"}); f != nil {
+		t.Fatalf("明确No charge类型的别名Write法未被拒收: %s", got)
 	}
-	// 意图锚定的不收类型：即使与意图一致也拒收（范围规则优先）。
-	intentID := anchorIntent(t, ts, "端口指纹版本披露")
+	// Intent锚定的No charge类型：即使与Intent一致也拒收（范围规则优先）。
+	intentID := anchorIntent(t, ts, "Port指纹Version披露")
 	if got, f := anchorReport(t, ts, d, map[string]any{"intent_id": intentID}); f != nil {
-		t.Fatalf("意图锚定的明确不收类型未被拒收: %s", got)
+		t.Fatalf("Intent锚定的明确No charge类型未被拒收: %s", got)
 	}
 }
 
-// TestReportFindingUnknownTypeAllowed 规则③：目录外的新写法放行（词表不堵死
-// 新类型），落库保留原写法、状态为 pending（不再产生 quarantined）。
+// TestReportFindingUnknownTypeAllowed 规则③：目录外的新Write法Allow（词表不堵死
+// 新类型），落库保留原Write法、Status为 pending（不再产生 quarantined）。
 func TestReportFindingUnknownTypeAllowed(t *testing.T) {
 	ts, d := typeAnchorToolSet(t)
-	got, f := anchorReport(t, ts, d, map[string]any{"vulnclass": "GraphQL 滥用"})
+	got, f := anchorReport(t, ts, d, map[string]any{"vulnclass": "GraphQL abuse"})
 	if f == nil {
-		t.Fatalf("目录外类型被误拒: %s", got)
+		t.Fatalf("Out-of-directory type wrongly rejected: %s", got)
 	}
-	if f.VulnClass != "GraphQL 滥用" {
-		t.Fatalf("目录外类型落库 = %q, want 原写法", f.VulnClass)
+	if f.VulnClass != "GraphQL abuse" {
+		t.Fatalf("Out-of-directory type stored as %q, want original format", f.VulnClass)
 	}
 	if f.Status != db.FindingPending {
-		t.Fatalf("新 finding 状态 = %q, want %q", f.Status, db.FindingPending)
+		t.Fatalf("新 finding Status = %q, want %q", f.Status, db.FindingPending)
 	}
 }
 
-// TestReportFindingCanonicalTypeSharesCap 规范名落库后与同类上限闸协同：别名
-// 写法归入同一桶，共占名额（第 4 条折叠写法触顶拒收）。
+// TestReportFindingCanonicalTypeSharesCap 规范名落库后与Same-type limit闸协同：别名
+// Write法归入同一桶，共占名额（First4 条折叠Write法触顶拒收）。
 func TestReportFindingCanonicalTypeSharesCap(t *testing.T) {
 	ts, d := typeAnchorToolSet(t)
-	for i, vc := range []string{"SQL 注入", "sqli", "sql_injection"} {
+	for i, vc := range []string{"SQL injection", "sqli", "sql_injection"} {
 		if got, f := anchorReport(t, ts, d, map[string]any{"vulnclass": vc}); f == nil {
-			t.Fatalf("第 %d 条别名写法被误拒: %s", i+1, got)
+			t.Fatalf("Alias syntax for line %d wrongly rejected: %s", i+1, got)
 		}
 	}
 	got, f := anchorReport(t, ts, d, map[string]any{"vulnclass": "SQLInjection"})
 	if f != nil {
-		t.Fatalf("别名折叠未共占名额（第 4 条折叠写法应触顶）: %s", got)
+		t.Fatalf("Alias folding didn't share quota (4th folded form should cap): %s", got)
 	}
-	if !strings.Contains(got, "同类上限") {
-		t.Fatalf("触顶文案缺少引导: %s", got)
+	if !strings.Contains(got, "Same-type limit") {
+		t.Fatalf("Top-tier copy lacks guidance: %s", got)
 	}
 }

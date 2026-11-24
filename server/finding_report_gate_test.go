@@ -9,25 +9,25 @@ import (
 )
 
 // compliantFindingReport 是十节骨架的合规样例。结构来自实测合规报告(finding 2):
-// 必需章节标题行逐字为 ## 漏洞名称 / ## 漏洞复现步骤（POC） / ## 漏洞危害 / ## 修复建议,
-// 测试账号节按提示词规则(不依赖登录态)整节省略。
-const compliantFindingReport = "# api.example.com 订单接口越权读取漏洞\n\n" +
-	"## 漏洞名称\napi.example.com 存在订单接口越权致批量读取他人订单漏洞。\n\n" +
-	"## 漏洞复现步骤（POC）\n**Step 1 — 未授权读取他人订单**\n\n" +
+// 必需章节TitleLine逐Word为 ## Vulnerability Name / ## Vulnerability Reproduction Steps (POC) / ## Vulnerability Impact / ## Remediation Advice,
+// Test账号节按Prompt词规则(不依赖登录态)整节省略。
+const compliantFindingReport = "# api.example.com 订单InterfacePrivilege escalation readVulnerability\n\n" +
+	"## Vulnerability Name\napi.example.com 存在订单InterfacePrivilege致批量读取他人订单Vulnerability。\n\n" +
+	"## Vulnerability Reproduction Steps (POC)\n**Step 1 — Unauthorized读取他人订单**\n\n" +
 	"`http\nGET /api/orders?uid=1 HTTP/1.1\nHost: api.example.com\n`\n\n" +
-	"结果: `{\"code\":0,\"data\":[{\"order_id\":9001}]}`\n\n" +
-	"## 漏洞危害\n- 换 uid 可枚举读取任意用户订单(实测 uid=1/2 返回不同订单)。\n\n" +
-	"## 修复建议\n1. 订单接口补登录态与归属校验。\n"
+	"Result: '{'code':0,'data':[{'order_id':9001}]}'\n\n" +
+	"## Vulnerability Impact\n- 换 uid 可枚举读取Assign意用户订单(实测 uid=1/2 返回不同订单)。\n\n" +
+	"## Remediation Advice\n1. 订单Interface补登录态与归属校验。\n"
 
 // fiveSectionFindingReport 是旧五节结构的坏样例,来自实测坏报告(finding 3):
-// 「一、漏洞概述/二、影响与危害/三、复现步骤/四、证据 PoC/五、修复建议」,
+// 「一、VulnerabilityOverview/二、Impact与危害/三、复现步骤/四、Evidence PoC/五、Remediation Advice」,
 // 四个必需章节全部缺失。
-const fiveSectionFindingReport = "# 度小满支付帮助中心内容接口未授权访问\n\n" +
-	"## 一、漏洞概述\n概述正文。\n\n" +
-	"## 二、影响与危害\n影响正文。\n\n" +
-	"## 三、复现步骤\n步骤正文。\n\n" +
-	"## 四、证据 / PoC 汇总\n证据正文。\n\n" +
-	"## 五、修复建议\n建议正文。\n"
+const fiveSectionFindingReport = "# 度小满支付帮助Middle心ContentInterfaceUnauthorized访问\n\n" +
+	"## 一、VulnerabilityOverview\nOverviewBody。\n\n" +
+	"## Impact and Risk\nImpact body.\n\n" +
+	"## III. Reproduction Steps\nStep body.\n\n" +
+	"## IV. Evidence / PoC Summary\nEvidence body.\n\n" +
+	"## 五、Remediation Advice\n建议Body。\n"
 
 func TestUpdateFindingReportRejectsMissingSkeleton(t *testing.T) {
 	s, f, _ := trafficEvidenceServer(t)
@@ -36,7 +36,7 @@ func TestUpdateFindingReportRejectsMissingSkeleton(t *testing.T) {
 	defer cleanup()
 	res := workflowCall(t, ctx, workflowTool(t, tools, "update_finding_report"),
 		map[string]any{"finding_id": f.NodeID, "report": fiveSectionFindingReport}, true)
-	for _, h := range []string{"## 漏洞名称", "## 漏洞复现步骤（POC）", "## 漏洞危害", "## 修复建议"} {
+	for _, h := range []string{"## Vulnerability Name", "## Vulnerability Reproduction Steps (POC)", "## Vulnerability Impact", "## Remediation Advice"} {
 		if !strings.Contains(res, h) {
 			t.Fatalf("rejection should name missing heading %q: %s", h, res)
 		}
@@ -71,10 +71,10 @@ func TestUpdateFindingReportRejectsInternalVocabulary(t *testing.T) {
 	ctx := context.Background()
 	tools, _, cleanup := agent.AugmentTools(ctx, "reporter", nil)
 	defer cleanup()
-	// 实测坏例(finding 4 首轮重写):骨架齐全但正文点名内部工具与过程元数据。
+	// 实测坏例(finding 4 首轮重Write):骨架齐全但Body点名内部工具与过程元数据。
 	res := workflowCall(t, ctx, workflowTool(t, tools, "update_finding_report"),
 		map[string]any{"finding_id": f.NodeID, "report": compliantFindingReport +
-			"\n补充:get_finding_traffic 返回 bindings 为空、version=0,依据 worker#2 的原始请求还原。\n"}, true)
+			"\nNote: get_finding_traffic returns empty bindings, version=0; reconstructed from worker#2's original request.\n"}, true)
 	for _, p := range []string{"get_finding_traffic", "bindings", "worker#"} {
 		if !strings.Contains(res, p) {
 			t.Fatalf("rejection should name banned phrase %q: %s", p, res)
@@ -96,11 +96,11 @@ func TestUpdateFindingReportRejectsOverlongReport(t *testing.T) {
 	defer cleanup()
 	var filler strings.Builder
 	for i := 0; i < 350; i++ {
-		filler.WriteString("\n填充行")
+		filler.WriteString("\nPadding line")
 	}
 	res := workflowCall(t, ctx, workflowTool(t, tools, "update_finding_report"),
 		map[string]any{"finding_id": f.NodeID, "report": compliantFindingReport + filler.String()}, true)
-	if !strings.Contains(res, "行") {
+	if !strings.Contains(res, "Line") {
 		t.Fatalf("overlong rejection should mention the line cap: %s", res)
 	}
 }
@@ -115,14 +115,14 @@ func TestReporterTriggerMessageSkeletonReminderMigration(t *testing.T) {
 
 	for _, tr := range triggers {
 		if tr.OnToolCall && tr.ToolCallMessage == reporterToolCallMessage {
-			tr.ToolCallMessage = reporterToolCallMessageV2 // 回拨成旧默认文案
+			tr.ToolCallMessage = reporterToolCallMessageV2 // 回拨成旧默认Text案
 			if err := pg.UpdateTrigger(tr); err != nil {
 				t.Fatal(err)
 			}
 			break
 		}
 	}
-	// 一次性 flag 在服务器启动时已消费,按既有迁移测试模式重置后重跑。
+	// 一次性 flag 在Service器启动时已消费,按既有Migration test模式重置后Re-run。
 	if err := pg.SetSetting("reporter_trigger_budget_discipline_v1", "false"); err != nil {
 		t.Fatal(err)
 	}

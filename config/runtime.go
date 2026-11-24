@@ -10,7 +10,7 @@ type Runtime struct {
 	MCPConcurrency      int    `json:"mcp_concurrency"`
 	MCPFailureThreshold int    `json:"mcp_failure_threshold"`
 	MCPCooldownSeconds  int    `json:"mcp_cooldown_seconds"`
-	RouteCap            int    `json:"route_cap"` // 同一入口+机制族的最多执行意图数；0=默认 6
+	RouteCap            int    `json:"route_cap"` // 同一入口+机制族的最多执LineIntent数；0=默认 6
 	RecipeDir           string `json:"recipe_dir"`
 }
 

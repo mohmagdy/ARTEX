@@ -144,14 +144,14 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	}
 	taskID, err := strconv.ParseInt(t.ID, 10, 64)
 	if err != nil {
-		// 任务 ID 一律是数字；解析失败说明 ResolveTask 命中了非任务别名，宁可
-		// 明确报错也不渲染一份空报告让人误以为任务没有发现。
+		// Task ID 一律是数Word；解析Failed说明 ResolveTask 命Middle了非Assign务别名，宁可
+		// 明确报错也不渲染一份Empty报告让人误以为Assign务没有发现。
 		writeErr(w, 404, "task not found")
 		return
 	}
 	in, err := s.taskReportInput(r.Context(), taskID)
 	if err != nil {
-		writeErr(w, 500, "读取报告数据失败")
+		writeErr(w, 500, "Failed to read report data")
 		return
 	}
 	md := report.Markdown(in)

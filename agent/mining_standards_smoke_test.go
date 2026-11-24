@@ -65,14 +65,14 @@ func TestMiningStandardsEntrySmoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := renderIntentTask(node)
-	for _, want := range []string{"测试甲类", "甲类最小证明物", "不得改报其他类型"} {
+	for _, want := range []string{"Test class A", "Class A最小Verify物", "Must not report other types"} {
 		if !strings.Contains(card, want) {
 			t.Fatalf("worker card missing %q: %s", want, card)
 		}
 	}
 	report := map[string]any{"intent_id": id, "severity": "medium", "summary": "verified", "description": "root cause", "impact": "verified impact", "remediation": "fix", "evidence": "controlled command output"}
-	report["vulnclass"] = "测试乙类"
-	if out, failed := call("report_finding", report); !failed || !strings.Contains(out, "类型归属不符") {
+	report["vulnclass"] = "Test class B"
+	if out, failed := call("report_finding", report); !failed || !strings.Contains(out, "Type mismatch") {
 		t.Fatalf("type switch accepted: %s", out)
 	}
 	delete(report, "vulnclass")
@@ -91,7 +91,7 @@ func TestMiningStandardsEntrySmoke(t *testing.T) {
 	var found bool
 	for _, row := range rows {
 		r := row.(map[string]any)
-		if r["type"] == "测试甲类" && r["findings"] == float64(1) {
+		if r["type"] == "Test class A" && r["findings"] == float64(1) {
 			found = true
 		}
 	}
@@ -106,10 +106,10 @@ func TestMiningStandardsEntrySmoke(t *testing.T) {
 	}
 
 	// A same-process edit affects the next entry call, without restart or reseed.
-	if err := os.WriteFile(path, []byte("~~~types\ntype: 测试甲类\ncollect: no\nstop: 热改止损线\n~~~\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("~~~types\ntype: Test Class A\ncollect: no\nstop: hotfix stop-loss line\n~~~\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out, failed := call("report_finding", report); !failed || !strings.Contains(out, "热改止损线") {
+	if out, failed := call("report_finding", report); !failed || !strings.Contains(out, "Hotfix stop-loss threshold") {
 		t.Fatalf("hot edit ignored: %s", out)
 	}
 }
@@ -131,12 +131,12 @@ func TestMiningStandardsCatalogCopiesAgree(t *testing.T) {
 		t.Fatal("standard and embedded catalog differ")
 	}
 	for name, body := range map[string]string{"file": string(raw), "embedded": srcAcceptanceDefault} {
-		for _, want := range []string{"类型目录", "本类标准卡", "type_coverage", "上报类型与意图锚定", "collect: no", "无需重编译或重启"} {
+		for _, want := range []string{"Type directory", "Class standard card", "type_coverage", "上报类型与Intent锚定", "collect: no", "No recompile or restart needed"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s standard missing %q", name, want)
 			}
 		}
-		for _, stale := range []string{"黑名单一票否决", "拦截进隔离区", "重启进程即生效", "绝不拒收"} {
+		for _, stale := range []string{"黑名单一票No决", "Block进Quarantine zone", "Restart applies immediately", "Never reject"} {
 			if strings.Contains(body, stale) {
 				t.Errorf("%s standard retains %q", name, stale)
 			}

@@ -256,7 +256,7 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	assertArchiveGlobalStats(t, d, profileName, skillName, toolName, vulnclass)
 
 	// 旧档兼容:本票之前生成的归档 finding_stats 没有 vulnclass_counts 键。
-	// 剥掉该键模拟旧档,重跑 FindingStats 必须不报错、totals/vulnclasses 照常
+	// 剥掉该键模拟旧档,Re-run FindingStats 必须不报错、totals/vulnclasses 照常
 	// 合并、类型分布只是缺该类(additive,不回归)。
 	var manifest map[string]json.RawMessage
 	if err := json.Unmarshal(ready.AggregateStats, &manifest); err != nil {
@@ -297,7 +297,7 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 			t.Fatalf("legacy archive must not contribute vulnclass_counts for %q: %+v", vulnclass, row)
 		}
 	}
-	// 还原 manifest,后续 restore 流程不受影响。
+	// 还原 manifest,后续 restore 流程不受Impact。
 	if _, err := d.Exec(`UPDATE task_archives SET aggregate_stats=$2 WHERE id=$1`, archive.ID, string(ready.AggregateStats)); err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ VALUES($1,$2,0,'quota_exhausted','balance exhausted',$3,$4,$3)`, task.ID, llmPro
 	}
 	warningFound := false
 	for _, warning := range warnings {
-		if strings.Contains(warning, fmt.Sprintf("任务企业 %d 已删除", companyID)) {
+		if strings.Contains(warning, fmt.Sprintf("Assign务Enterprise %d 已删除", companyID)) {
 			warningFound = true
 		}
 	}
@@ -513,7 +513,7 @@ func assertArchiveGlobalStats(t *testing.T, d *DB, profileName, skillName, toolN
 	if !foundClass {
 		t.Fatalf("archive finding class %q missing", vulnclass)
 	}
-	// 类型分布:归档 finding(默认 pending)按原始写法并入 vulnclass_counts。
+	// 类型分布:归档 finding(默认 pending)按原始Write法并入 vulnclass_counts。
 	foundCount := false
 	for _, row := range findings.VulnClassCounts {
 		if row.VulnClass == vulnclass {

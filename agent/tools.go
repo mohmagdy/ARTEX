@@ -40,10 +40,10 @@ func compactIntents(ns []*db.Node, parentsOf, yieldsOf map[int64][]int64) []map[
 			m["asset_ids"] = []any{tg}
 		}
 		if ps := parentsOf[n.ID]; len(ps) > 0 {
-			m["parents"] = ps // 上游：本意图派生自哪些节点（多个事实可共同产生一个意图）
+			m["parents"] = ps // 上游：本Intent派生自哪些节点（多个事实可共同产生一个Intent）
 		}
 		if ys := yieldsOf[n.ID]; len(ys) > 0 {
-			m["yields"] = ys // 下游：本意图产生了哪些事实/发现
+			m["yields"] = ys // 下游：本Intent产生了哪些事实/发现
 		}
 		out = append(out, m)
 	}
@@ -100,14 +100,14 @@ type ToolSet struct {
 	// can't, because the planner's terminal gate swallows wakes. Wired ONLY for the
 	// main agent (human steering); nil for the goals decomposer and workers.
 	resumeTask func()
-	// notifyGoal, if set, wakes the planner AND records ONE "人新增了 N 个目标：…" trigger
+	// notifyGoal, if set, wakes the planner AND records ONE "Human added N targets: …" trigger
 	// for a whole set_goals call (batch-aware — one call, one trigger, not one per goal)
 	// so the next round spells out the added goals (instead of the planner having to
 	// spot new open goals in the overview). Wired ONLY for the main agent; nil for the
 	// goals decomposer (round-0 has no running planner to inform) and workers → those
 	// fall back to the bare notify.
 	notifyGoal func(texts []string)
-	// notifyHint, if set, wakes the planner AND records ONE "人新增了 N 条战略提示：…"
+	// notifyHint, if set, wakes the planner AND records ONE "Human added N strategic prompts: …"
 	// trigger for a whole add_hint call (batch-aware — one call, one trigger) so the next
 	// round is told the round was fired by a new hint and spells the hint out, instead of
 	// the planner having to spot it folded into the graph overview. Wired for the main
@@ -159,9 +159,9 @@ type WriteCounts struct {
 // "explored but persisted nothing" signal (Total == 0).
 func (w WriteCounts) Total() int { return w.Facts + w.Assets + w.Findings }
 
-// String renders the per-kind breakdown for logs, e.g. "事实1 资产25 漏洞0".
+// String renders the per-kind breakdown for logs, e.g. "Fact 1 Asset 25 Vulnerability 0".
 func (w WriteCounts) String() string {
-	return fmt.Sprintf("事实%d 资产%d 漏洞%d", w.Facts, w.Assets, w.Findings)
+	return fmt.Sprintf("Facts %d assets %d vulnerabilities %d", w.Facts, w.Assets, w.Findings)
 }
 
 // Writes reports what this run wrote back, split by node kind (so the engine can
@@ -331,7 +331,7 @@ func (t *ToolSet) writeExpTool(name, desc string, schema map[string]any, run fun
 func (t *ToolSet) needExploration(name string, run func(context.Context, json.RawMessage) (actool.Result, error)) func(context.Context, json.RawMessage) (actool.Result, error) {
 	return func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 		if t.ts == nil {
-			return actool.Errorf(name + " 需要任务上下文（探索图）：当前 agent 不在某个任务内运行，取不到任务的探索图，该工具不可用。请在任务内使用它，或改用带 task_id 的跨任务读取工具（get_task_node_detail / list_task_findings / get_task_graph 等）。"), nil
+			return actool.Errorf(name + "Task context (exploration graph) required: the current agent is not running within a task, so it cannot retrieve the task's exploration graph; this tool is unavailable. Use it within a task context, or switch to cross-task read tools that include task_id (get_task_node_detail / list_task_findings / get_task_graph, etc.)."), nil
 		}
 		return run(ctx, in)
 	}
@@ -349,7 +349,7 @@ func jsonResult(v any) (actool.Result, error) {
 
 func (t *ToolSet) graphOverview() actool.CoreTool {
 	return t.readExpTool("graph_overview",
-		"(探索链路图)探索态势蒸馏摘要：资产计数、无接口的站点、frontier、发现、hints(人类/主 agent 的战略提示，生成意图时须纳入)。规划时先调它。",
+		"(Explore Link Graph) Explore态势 distillation summary: asset counts, sites without interfaces, frontier, discoveries, hints (human/main agent strategic prompts to include when generating intent). Call this first during planning.",
 		obj(map[string]any{}),
 		func(context.Context, json.RawMessage) (actool.Result, error) {
 			return jsonResult(t.graphOverviewData())
@@ -371,15 +371,15 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		gsum = append(gsum, map[string]any{"id": g.ID, "state": g.State, "text": p["text"]})
 	}
 	out["goals"] = gsum
-	// hints: 人类/主 agent 通过 add_hint 挂上图的战略提示；folded in so the
-	// planner reads them every round when generating intents (否则只写不读).
+	// hints: 人类/主 agent 通过 add_hint 挂上图的战略Prompt；folded in so the
+	// planner reads them every round when generating intents (No则只Write不读).
 	hints, _ := t.ts.ListByKind(db.KindHint, 50)
 	hsum := make([]map[string]any, 0, len(hints))
 	for _, h := range hints {
 		var p map[string]any
 		_ = json.Unmarshal(h.Payload, &p)
 		if p["kind"] == "route_round" {
-			continue // 路线轮次快照是规划预算元数据，不是人类战略提示
+			continue // 路线轮次快照是规划预算元数据，不是人类战略Prompt
 		}
 		hint := map[string]any{"id": h.ID, "state": h.State, "text": p["text"]}
 		if findingTrafficBindingEnabled() && p["traffic_refs"] != nil {
@@ -439,13 +439,13 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		}
 	}
 	out["running_intents"] = compactIntents(running, parentsOf, yieldsOf)
-	// done_intents_total：已结束意图（done/blocked/exhausted）总数，与 recent_done_intents
-	// 平行命名——后者只是它的最新窗口截断视图。两键并排即自描述："看到的是 N/总数"，
-	// 让 planner 去重时别把"没显示"当成"没派过"，无需在提示词里另行解释。
+	// done_intents_total：已结束Intent（done/blocked/exhausted）总数，与 recent_done_intents
+	// 平Line命名——后者只是它的最新窗口截断视图。两键并排即自描述："Seeing N out of total"，
+	// 让 planner 去重时别把"Not displayed"当成"Never dispatched"，无需在Prompt词里另Line解释。
 	if dt, err := t.ts.CountFinishedIntents(); err == nil {
 		out["done_intents_total"] = dt
 	}
-	// frontier_open：开放意图真实总数（open_intents 只是其中优先级最高的前 N 条截断视图）。
+	// frontier_open：开放Intent真实总数（open_intents 只是其Middle优先级最高的前 N 条截断视图）。
 	if fo, err := t.ts.CountOpenIntents(); err == nil {
 		out["frontier_open"] = fo
 	} else {
@@ -457,33 +457,33 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// via node_detail(id).
 	vulnNodes, _ := t.ts.ListByKind(db.KindFinding, 1000)
 	factNodes, _ := t.ts.ListByKind(db.KindFact, 1000) // newest first
-	out["findings_total"] = len(vulnNodes)             // 确认漏洞总数（目标判定看它）；明细见 finding_list（最新一窗）
-	out["facts"] = len(factNodes)                      // 探索事实/结论数（含否定结论）
-	// finding_type_counts：类型分布反馈（spec：挖掘方向再平衡 L2 软回路）。本任务已产出
-	// finding 按折叠后规范桶名计数，与上限值（cap）同段呈现——规划者据此自主发现「某类
+	out["findings_total"] = len(vulnNodes)             // 确认Vulnerability总数（Target判定看它）；明细见 finding_list（最新一窗）
+	out["facts"] = len(factNodes)                      // 探索事实/Conclusion数（含No定Conclusion）
+	// finding_type_counts：类型分布反馈（spec：Digging direction再平衡 L2 软回路）。本Assign务已产出
+	// finding 按折叠后规范桶名计数，与上限值（cap）同段呈现——Planner据此自主发现「某类
 	// 5、某类 0」式失衡并向词表优先序里未触顶的方向倾斜（软性观测，不设硬指标）。桶内
 	// 计数与 cap 的对比即「还能报几个」；full 标出已触顶的桶。
-	// 口径与同类上限闸一致：排除 quarantined/false_positive/duplicate/ignored（探索节点
-	// state 恒 confirmed，状态真相在 findings 表 → 交叉既有 FindingMetaByNodeID，零新增
-	// SQL）。分布只进规划者态势：worker 渲染路径剔除本键（renderWorkerGraphOverview）。
+	// 口径与Same-type limit闸一致：排除 quarantined/false_positive/duplicate/ignored（探索节点
+	// state 恒 confirmed，Status真相在 findings 表 → 交叉既有 FindingMetaByNodeID，零新增
+	// SQL）。分布只进Planner态势：worker 渲染路径剔除本键（renderWorkerGraphOverview）。
 	// 桶计数只折叠一次，finding_type_counts 与 type_coverage 共用同一份结果，保证两处
-	// findings 数字永不漂移。
+	// findings 数Word永不漂移。
 	typeBuckets := findingTypeBuckets(t, vulnNodes)
 	out["finding_type_counts"] = findingTypeCountsFrom(typeBuckets)
-	// type_coverage：按类型目录书写序给出「每类方向的覆盖状态」，让规划按目录补空白，
-	// 而不是凭感觉发散（spec D5）。每行：
-	//   findings   本任务该规范桶的有效 finding 数——与 finding_type_counts 同一折叠桶、
-	//              同一状态排除口径（quarantined/false_positive/duplicate/ignored 不计；
-	//              无 findings 行的节点按节点态计）。
-	//   full       findings >= 目录 cap（该方向同类上限已满）。
-	//   intents_*  本任务 payload 带 vuln_type 的意图节点按 state 计数：open→open、
+	// type_coverage：按Type directory书Write序给出「每类方向的覆盖Status」，让规划按目录补Empty白，
+	// 而不是凭感觉发散（spec D5）。每Line：
+	//   findings   本Assign务该规范桶的有效 finding 数——与 finding_type_counts 同一折叠桶、
+	//              同一Status排除口径（quarantined/false_positive/duplicate/ignored 不计；
+	//              无 findings Line的节点按节点态计）。
+	//   full       findings >= 目录 cap（该方向Same-type limit已满）。
+	//   intents_*  本Assign务 payload 带 vuln_type 的Intent节点按 state 计数：open→open、
 	//              running→running、终态（done/blocked/exhausted/stopped）→done；
-	//              paused/deleted/未知态不计（暂停不可领取、删除等于不存在——宁可少计，
-	//              也不让已撤销方向假装排过队）。意图按目录 fold 归桶；目录外写法自成
-	//              一桶但不进本表（覆盖表只服务「按目录规划」）。
-	// 零新增 SQL：finding 与意图节点都是本函数上方已预取的列表；意图预取不截断，
-	// 明细窗口不影响覆盖计数。意图列表取不到时该行 intents_* 全为 0、不报错。与 finding_type_counts
-	// 同理仅规划者可见（worker 渲染路径剔除）。
+	//              paused/deleted/Unknown态不计（暂停不可领取、删除等于不存在——宁可少计，
+	//              也不让已撤销方向假装排过队）。Intent按目录 fold 归桶；目录外Write法自成
+	//              一桶但不进本表（覆盖表只Service「按目录规划」）。
+	// 零新增 SQL：finding 与Intent节点都是本函数上方已预取的列表；Intent预取不截断，
+	// 明细窗口不Impact覆盖计数。Intent列表取不到时该Line intents_* 全为 0、不报错。与 finding_type_counts
+	// 同理仅Planner可见（worker 渲染路径剔除）。
 	out["type_coverage"] = typeCoverageRows(srcCatalog(), typeBuckets, all)
 	// routes is the planner's compact route ledger: one row per deterministic
 	// identity, with attempt count, outcome, tested variants and remaining
@@ -505,9 +505,9 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	}
 	out["routes"] = routeRows
 
-	// findings 是任务里最高价值的产物 → 概览带最新一窗（≤10 条，vulnNodes 已按 id 降序即最新在前），
-	// 让 planner 每轮判目标时一眼看到最近确认的漏洞；全量/更早的用 list_findings 取。
-	// 每条只留 {id, summary, from_intent?}：from_intent 是产生本漏洞的意图。
+	// findings 是Assign务里最高价值的产物 → 概览带最新一窗（≤10 条，vulnNodes 已按 id 降序即最新在前），
+	// 让 planner 每轮判Target时一眼看到最Near确认的Vulnerability；全量/更早的用 list_findings 取。
+	// 每条只留 {id, summary, from_intent?}：from_intent 是产生本Vulnerability的Intent。
 	// evidence/assets/vulnclass/severity/state 等仍可用 list_findings / node_detail(id) 取。
 	const findingListCap = 10
 	findingList := make([]map[string]any, 0, findingListCap)
@@ -519,13 +519,13 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		_ = json.Unmarshal(n.Payload, &fp)
 		m := map[string]any{"id": n.ID, "summary": fp["summary"]}
 		if from := factFrom[n.ID]; from > 0 {
-			m["from_intent"] = from // 本漏洞由哪个意图产生
+			m["from_intent"] = from // 本Vulnerability由哪个Intent产生
 		}
 		findingList = append(findingList, m)
 	}
 	out["finding_list"] = findingList
 	// recent_facts：非折叠事实里最新的一窗（≤N，factNodes 按 id 降序即最新在前）。已折进
-	// digest 且仍冷的（hidden）走 cold_digests，不在此重复。每条 {id, summary, from_intent?,
+	// digest 且仍冷的（hidden）走 cold_digests，不在此Duplicate。每条 {id, summary, from_intent?,
 	// confidence?}；evidence 等详情用 node_detail(id)。更早的用 list_facts 翻。
 	const recentFactsCap = 20
 	recentFacts := make([]map[string]any, 0, recentFactsCap)
@@ -538,9 +538,9 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		}
 		m := compactNode(n)
 		if from := factFrom[n.ID]; from > 0 {
-			m["from_intent"] = from // 本事实由哪个意图产生
+			m["from_intent"] = from // 本事实由哪个Intent产生
 		}
-		// confidence 带进概览：让规划者一眼看出哪条结论只是 inferred（尤其否定结论
+		// confidence 带进概览：让Planner一眼看出哪条Conclusion只是 inferred（尤其No定Conclusion
 		// 别当铁案）；evidence 较长，留给 node_detail(id)。
 		var fp map[string]any
 		if json.Unmarshal(n.Payload, &fp) == nil {
@@ -551,7 +551,7 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 		recentFacts = append(recentFacts, m)
 	}
 	out["recent_facts"] = recentFacts
-	// recent_done_intents：非折叠的已结束意图里最新的一窗（≤N，recentDone 已按 id 降序）。
+	// recent_done_intents：非折叠的已结束Intent里最新的一窗（≤N，recentDone 已按 id 降序）。
 	// 更早的看 done_intents_total 计数 + node_detail(id)。
 	const recentDoneCap = 12
 	if len(recentDone) > recentDoneCap {
@@ -576,10 +576,10 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	// summaries in a separate field so their intents never enter this task's
 	// frontier or get mistaken for locally claimable work.
 	out["related_tasks"] = t.relatedTaskOverviews()
-	// coverage：粗略的资产测试覆盖度参考——范围(task_scope)内的资产里，被 fact 碰过的
-	// 占比 + by_type(按类型的 总数/已测)。要看未测的具体资产由 agent 按需调 list_untested_assets 自行判断。仅任务上下文有。
-	// 资产覆盖度功能关闭时(coverageDisabled)：只保留 host_count(目标主机数的感知信息)，
-	// 丢弃 denominator/tested/pct/by_type/note 等覆盖度度量，避免污染上下文、也不诱导
+	// coverage：粗略的AssetTest覆盖度Reference——范围(task_scope)内的Asset里，被 fact 碰过的
+	// 占比 + by_type(按类型的 总数/已测)。要看未测的具体Asset由 agent 按需调 list_untested_assets 自Line判断。仅Task context有。
+	// Asset覆盖度功能关闭时(coverageDisabled)：只保留 host_count(Target主机数的感知Info)，
+	// Drop denominator/tested/pct/by_type/note 等覆盖度度量，避免污染上下Text、也不诱导
 	// 已隐藏的 add_task_scope/list_untested_assets。
 	if t.as != nil && t.ts != nil && t.taskID > 0 {
 		{
@@ -613,18 +613,18 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 					m["denominator"] = cov.Denominator
 					m["tested"] = cov.Tested
 					m["by_type"] = cov.ByType
-					m["note"] = "coverage资产测试覆盖度（包括接口等各种相关资产），粗略估计、仅供参考：包含当前任务与直接关联任务的 scope、事实锚点；关联 scope 只读。容器型资产/大量枚举会让它偏低，勿据此认为已测完；可用 add_task_scope 增补本任务范围、list_untested_assets 看未测资产【通常不调用list_untested_assets，按照任务推进即可】；"
+					m["note"] = "Coverage asset test coverage (including interfaces and other related assets), a rough estimate for reference only: includes the scope of the current task and directly associated tasks, anchored by facts; associated scopes are read-only. Containerized assets or massive enumeration may lower this value, so do not assume testing is complete based on this; use add_task_scope to supplement this task's scope and list_untested_assets to view untested assets【usually do not call list_untested_assets, just proceed with task progression】;"
 					if cov.Denominator == 0 {
 						m["pct"] = nil
-						m["status"] = "范围未锚定"
+						m["status"] = "Scope not anchored."
 					} else {
 						m["pct"] = cov.Pct
 					}
 				}
 			}
 			if hosts, err := t.as.HostsByTaskWithSources(t.taskID); err == nil {
-				// 只给主机总数，不再把 host 列表平铺进 graph_overview（大范围任务里那是每轮
-				// 都重复携带的大量字符串，对规划决策价值有限）；具体主机按需 list_assets 查。
+				// 只给主机总数，不再把 host 列表平铺进 graph_overview（大范围Assign务里那是每轮
+				// 都Duplicate携带的大量Word符串，对规划决策价值有限）；具体主机按需 list_assets 查。
 				m["host_count"] = len(hosts)
 			}
 			if len(m) > 0 {
@@ -646,8 +646,8 @@ func findingStatusExcluded(status string) bool {
 	return false
 }
 
-// findingStatusMeta 取本任务 finding 节点在独立 findings 表的状态真相
-// （nodeID → status）。AssetStore 缺席、taskID 未设或查询失败时返回 nil：
+// findingStatusMeta 取本Assign务 finding 节点在独立 findings 表的Status真相
+// （nodeID → status）。AssetStore 缺席、taskID 未设或查询Failed时返回 nil：
 // 调用方回退到节点态（confirmed 计入、dismissed 排除），语义为
 // findingTypeCounts / srcClassCapReached 共享。
 func (t *ToolSet) findingStatusMeta() map[int64]db.FindingMeta {
@@ -700,7 +700,7 @@ func findingTypeCountsFrom(counts map[string]int) map[string]any {
 	focus := srcHunting()
 	rows := make([]map[string]any, 0, len(counts))
 	seen := make(map[string]bool, len(counts))
-	for _, bucket := range focus.Types { // 词表书写序 = 优先级序 = 稳定渲染槽位
+	for _, bucket := range focus.Types { // 词表书Write序 = 优先级序 = 稳定渲染槽位
 		if counts[bucket] > 0 {
 			rows = append(rows, findingTypeCountRow(bucket, counts[bucket], focus.Cap))
 			seen[bucket] = true
@@ -748,11 +748,11 @@ func typeCoverageRows(catalog srcTypeCatalog, findingCounts map[string]int, inte
 	for _, n := range intents {
 		var p map[string]any
 		if err := json.Unmarshal(n.Payload, &p); err != nil {
-			continue // 坏 payload 不计，不影响覆盖表其余行
+			continue // 坏 payload 不计，不Impact覆盖表OthersLine
 		}
 		vt, _ := p["vuln_type"].(string)
 		if strings.TrimSpace(vt) == "" {
-			continue // 无类型的意图无法归入目录方向
+			continue // 无类型的Intent无法归入目录方向
 		}
 		bucket := catalog.fold(vt)
 		switch n.State {
@@ -765,7 +765,7 @@ func typeCoverageRows(catalog srcTypeCatalog, findingCounts map[string]int, inte
 		}
 	}
 	rows := make([]map[string]any, 0, len(catalog.Entries))
-	for _, e := range catalog.Entries { // 目录书写序 = 优先级序
+	for _, e := range catalog.Entries { // 目录书Write序 = 优先级序
 		findings := findingCounts[e.Name]
 		rows = append(rows, map[string]any{
 			"type":            e.Name,
@@ -945,7 +945,7 @@ func (t *ToolSet) relatedTaskOverviews() []map[string]any {
 			var payload map[string]any
 			_ = json.Unmarshal(hint.Payload, &payload)
 			if payload["kind"] == "route_round" {
-				continue // 预算元数据，不作为继承提示展示
+				continue // 预算元数据，不作为继承Prompt展示
 			}
 			hintSummary = append(hintSummary, inheritedMap(map[string]any{
 				"id": hint.ID, "state": hint.State, "text": budget.take(payload["text"], 400),
@@ -1131,7 +1131,7 @@ func compactFinding(n *db.Node) map[string]any {
 }
 
 func (t *ToolSet) listFindings() actool.CoreTool {
-	return t.readExpTool("list_findings", "列本任务及直接关联任务的【确认漏洞】(紧凑：id+task_id+intent_id+vulnclass+severity+摘要+状态)。关联任务条目带 source_task_id/inherited=true 且只读。这里只含漏洞；普通探索事实用 list_facts，详情用 node_detail(id)。",
+	return t.readExpTool("list_findings", "List confirmed vulnerabilities for this task and directly linked tasks (compact: id+task_id+intent_id+vuln_class+severity+summary+status). Linked entries have source_task_id/inherited=true and are read-only. This includes only vulnerabilities; use list_facts for general exploration facts and node_detail(id) for details.",
 		obj(map[string]any{}),
 		func(context.Context, json.RawMessage) (actool.Result, error) {
 			f, _ := t.ts.ListByKindWithSources(db.KindFinding, 500)
@@ -1169,11 +1169,11 @@ func (t *ToolSet) listFindings() actool.CoreTool {
 const factsPageSize = 20
 
 func (t *ToolSet) listFacts() actool.CoreTool {
-	return t.readExpTool("list_facts", "分页列本任务及直接关联任务的【探索事实/结论】，最新在前(紧凑：id+摘要+状态，摘要过长会截断，全文用 node_detail(id))。参数均可选：limit(默认 20，上限 100)、before(游标，传上一页返回的 next_before 取更旧的一页；省略/0=最新一页)、q(按摘要关键词过滤)。返回 {facts, total, has_more, next_before}：total 是过滤后的总数，has_more=true 时用 next_before 继续翻页。关联任务条目带 source_task_id/inherited=true 且只读。漏洞看 list_findings。",
+	return t.readExpTool("list_facts", "Synthesize, do not list: Chain causality along relations (which fact spawned which intent, which intent produced which conclusion) into '",
 		obj(map[string]any{
-			"limit":  intp("返回条数，默认 20，上限 100"),
-			"before": intp("分页游标：只返回 id 小于该值的更旧事实；省略或 0 = 最新一页"),
-			"q":      str("按事实摘要关键词过滤（不区分大小写）；省略 = 不过滤"),
+			"limit":  intp("Return count, default 20, max 100"),
+			"before": intp("Pagination cursor: returns only facts with id less than this value (older); omit or 0 for the latest page"),
+			"q":      str("Filter by fact summary keywords (case-insensitive); omit to skip filtering"),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -1222,8 +1222,8 @@ func compactFact(n *db.Node) map[string]any {
 }
 
 func (t *ToolSet) nodeDetail() actool.CoreTool {
-	return t.readExpTool("node_detail", "按 id 取本任务或直接关联任务的【探索图节点】完整内容。继承节点带 source_task_id/inherited=true 且只读。仅限 list_facts/list_findings/graph_overview 返回的探索节点 id；资产请用 list_assets/asset_neighbors。",
-		obj(map[string]any{"id": idp("探索图节点 id(非资产 id)")}, "id"),
+	return t.readExpTool("node_detail", "Fetch full exploration graph nodes by id for this task or directly linked tasks. Inherited nodes have source_task_id/inherited=true and are read-only. Only use exploration node ids returned by list_facts/list_findings/graph_overview; use list_assets/asset_neighbors for assets.",
+		obj(map[string]any{"id": idp("Explore graph node id (not asset id)")}, "id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				ID json.RawMessage `json:"id"`
@@ -1231,14 +1231,14 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 			_ = json.Unmarshal(in, &a)
 			id := pid(a.ID)
 			if id <= 0 {
-				return actool.Errorf("id 必填"), nil
+				return actool.Errorf("ID required."), nil
 			}
 			n, err := t.ts.GetNodeWithSources(id)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
 			if n == nil {
-				return actool.Errorf(fmt.Sprintf("未找到探索节点 %d。若你想查的是资产，请用 list_assets / asset_neighbors（资产与探索节点是不同的 id 空间，资产 id 不能传给 node_detail）。", id)), nil
+				return actool.Errorf(fmt.Sprintf("Exploration node %d not found. If you meant an asset, use list_assets / asset_neighbors (assets and exploration nodes are different id spaces; asset ids cannot be passed to node_detail).", id)), nil
 			}
 			if err := t.ts.PopulateFindingTrafficIDs([]*db.Node{n}); err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -1250,8 +1250,8 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 // --- planner write tools ---
 
 // intentItem 是 add_intent 批量/单条的一条探索方向。
-// VulnType 是目标漏洞类型（目录规范名或别名，空 = 纯侦察意图）；Proof 是本方向
-// 的最小证明物（可选，空则取目录里该类型的 proof）。批量元素与单条同规则。
+// VulnType 是TargetVulnerability Type（目录规范名或别名，Empty = 纯侦察Intent）；Proof 是本方向
+// 的最小Verify物（可选，Empty则取目录里该类型的 proof）。批量元素与单条同规则。
 type intentItem struct {
 	Summary        string            `json:"summary"`
 	VulnType       string            `json:"vuln_type"`
@@ -1264,9 +1264,9 @@ type intentItem struct {
 	RouteCap       int               `json:"route_cap,omitempty"`
 }
 
-// collectableNames 列出目录内 collect: true 的规范名，保持目录书写序。
-// 规划期拒建文案里的「当前可收类型」全部从这里现读，Go 侧零类型词表常量
-// （ADR-0004：类型目录只住在热载标准文件的 ~~~types 块里）。
+// collectableNames 列出目录内 collect: true 的规范名，保持目录书Write序。
+// 规划期拒建Text案里的「当前可收类型」全部从这里现读，Go 侧零类型词表常量
+// （ADR-0004：Type directory只住在热载标准Text件的 ~~~types 块里）。
 func collectableNames(c srcTypeCatalog) []string {
 	names := make([]string, 0, len(c.Entries))
 	for _, e := range c.Entries {
@@ -1277,44 +1277,44 @@ func collectableNames(c srcTypeCatalog) []string {
 	return names
 }
 
-// addOneIntent 创建一条意图节点并连上游血缘，返回 id。
-// 约束：意图只能锚在已确认知识上——每个 parent_id 必须是已存在的 fact/finding
-// 节点（不能挂在别的意图/目标/提示上）。顶层全新方向留空 parent_ids，兜底连 origin fact。
-// 这样"每个意图都连到 fact 节点、且是发现驱动而非凭空规划"从创建路径上被强制。
+// addOneIntent Create一条Intent节点并连上游血缘，返回 id。
+// 约束：Intent只能锚在Confirmed知识上——每个 parent_id 必须是已存在的 fact/finding
+// 节点（不能挂在OtherIntent/Target/Prompt上）。顶层全新方向留Empty parent_ids，兜底连 origin fact。
+// 这样"Each intent must link to a fact node and be discovery-driven, not speculative planning"从Create路径上被强制。
 func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	unlock := t.ts.LockRouteAdmission()
 	defer unlock()
 	if strings.TrimSpace(it.Summary) == "" {
-		return 0, fmt.Errorf("summary 不能为空")
+		return 0, fmt.Errorf("Summary cannot be empty")
 	}
-	// 先校验锚点（建节点前，避免坏锚点留下孤儿意图）。
+	// 先校验锚点（建节点前，避免坏锚点留下OrphanIntent）。
 	parents := pidList(it.ParentIDs)
 	for _, pidv := range parents {
 		n, err := t.ts.GetNodeWithSources(pidv)
 		if err != nil || n == nil {
-			return 0, fmt.Errorf("parent_id %d 不存在于本任务或直接关联任务：parent_ids 必须是已存在的【事实(fact)/发现(finding)】节点 id；顶层全新方向请留空 parent_ids", pidv)
+			return 0, fmt.Errorf("parent_id %d not found in this task or directly associated tasks: parent_ids must be existing [fact/finding] node ids; leave parent_ids empty for brand-new top-level directions.", pidv)
 		}
 		if n.Kind != db.KindFact && n.Kind != db.KindFinding {
-			return 0, fmt.Errorf("parent_id %d 是 %q 节点，不能作为意图锚点：意图只能锚在已确认的【事实(fact)/发现(finding)】上，不能挂在意图/目标/提示上；顶层全新方向请留空 parent_ids", pidv, n.Kind)
+			return 0, fmt.Errorf("parent_id %d is %q node; cannot anchor intent: intents must anchor on confirmed facts/findings only, not on intent/target/prompt nodes; leave parent_ids empty for brand-new top-level directions", pidv, n.Kind)
 		}
 	}
-	// 规划期目录校验（票 02，spec D3/D4）：类型非空时必须能在热载目录里
-	// resolve 且 collect:true；明确不收与目录外自造类型在建节点前拒建。
-	// 空类型 = 纯侦察意图，放行且 payload 不写类型键。校验通过后落目录规范名
-	// （别名写法折叠，不存别名原文）与证明物（调用方给的优先，缺省取目录值）。
+	// 规划期目录校验（票 02，spec D3/D4）：类型非Empty时必须能在热载目录里
+	// resolve 且 collect:true；明确No charge与目录外自造类型在建节点前拒建。
+	// Empty类型 = 纯侦察Intent，Allow且 payload 不Write类型键。校验通过后落目录规范名
+	// （别名Write法折叠，不存别名原Text）与Verify物（调用方给的优先，缺省取目录值）。
 	payload := map[string]any{"summary": it.Summary}
 	if vulnType := strings.TrimSpace(it.VulnType); vulnType != "" {
 		catalog := srcCatalog()
 		entry, ok := catalog.lookup(vulnType)
 		if !ok {
-			return 0, fmt.Errorf("意图类型「%s」不在标准类型目录内：规划期只能选目录里 collect: yes 的可收类型。当前可收类型（按目录序）：%s。新类型请先用 record_fact 记录观察，由维护者热改 standards/src-acceptance.md 的 ~~~types 目录后再用；纯侦察方向请省略 vuln_type", vulnType, strings.Join(collectableNames(catalog), "、"))
+			return 0, fmt.Errorf("Intent type '%s' is not in the standard types directory: during planning only select collect: yes types from the directory. Current collectable types (in directory order): %s. New types must first be recorded via record_fact, then have maintainers hot-edit standards/src-acceptance.md's ~~~types directory before use; for pure reconnaissance omit vuln_type.", vulnType, strings.Join(collectableNames(catalog), "、"))
 		}
 		if !entry.Collect {
 			stop := entry.Stop
 			if stop == "" {
-				stop = "该类型明确不在收取范围"
+				stop = "This type is explicitly excluded from scope"
 			}
-			return 0, fmt.Errorf("意图类型「%s」按 SRC 收取标准明确不收：%s。不要为它建意图——请改用 record_fact 记录本次观察，或从当前可收类型里另选方向：%s", entry.Name, stop, strings.Join(collectableNames(catalog), "、"))
+			return 0, fmt.Errorf("Intent type '%s' has explicit SRC pricing rules that do not include: %s. Do not create an intent for it—use record_fact to log this observation instead, or choose another direction from currently billable types: %s.", entry.Name, stop, strings.Join(collectableNames(catalog), "、"))
 		}
 		payload["vuln_type"] = entry.Name
 		payload["proof"] = entry.Proof
@@ -1369,19 +1369,19 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 }
 
 func (t *ToolSet) addIntent() actool.CoreTool {
-	return t.writeExpTool("add_intent", "生成【探索方向】写入 frontier，并连入探索链路。意图必须从 SRC 类型目录（standards/src-acceptance.md 的 ~~~types 节）选定目标类型 vuln_type，并声明本方向要拿到的证明物 proof；类型与证明物随意图落库，worker 按它执行、上报的漏洞类型也由它锚定。目录内 collect: no（标准明确不收）或目录外自造类型会在规划期被拒建；纯侦察方向可省略 vuln_type。\n"+
-		"★优先批量：一轮筛出的多个新方向放进 intents 数组一次提交（比逐条调用省往返）。返回 ids 数组，与 intents 等长同序（失败项 id=0，详情见 errors）。单条则省略 intents 直接给顶层 summary。",
+	return t.writeExpTool("add_intent", "Generate [Exploration Direction] into frontier and link it into the exploration chain. The intent must select a target type vuln_type from the SRC type directory (~~~types section in standards/src-acceptance.md) and declare the proof artifact proof this direction will obtain; both type and proof are persisted with the intent, and workers execute and report vulnerability types anchored by it. Types marked collect: no in the directory or self-created types outside the directory will be rejected during planning; pure reconnaissance directions may omit vuln_type."+
+		"★ Batch priority: Submit multiple new directions found in one round into the intents array at once (saves round-trips vs. per-item calls). Returns an ids array matching intents in length and order (failed items get id=0, details in errors). For single items, omit intents and provide the top-level summary directly.",
 		obj(map[string]any{
-			"intents":         map[string]any{"type": "array", "description": "【优先用这个】要新增的探索方向数组，按顺序处理。每个元素字段同下方顶层字段（summary/vuln_type/proof/asset_ids/parent_ids/priority）。返回 ids 与本数组等长、同序。", "items": map[string]any{"type": "object"}},
-			"summary":         str("[单条] 一句话描述这个探索方向：做什么+为什么。类型用 vuln_type 结构化声明，不要只在 summary 里写类型。"),
-			"vuln_type":       str("本方向的目标漏洞类型：取 SRC 标准类型目录里 collect: yes 的规范名或别名（目录 = standards/src-acceptance.md 的 ~~~types 节；工具报错时会列出当前可收类型）。标准明确不收（collect: no）与目录外自造类型会被拒建。纯侦察/信息收集方向留空 = 不带类型。"),
-			"proof":           str("本类型的最小证明物（可选）：本方向拿到什么才算数。缺省用目录里该类型的 proof 文案；有更贴合本方向的证明物可覆盖。只在该方向带 vuln_type 时生效。"),
-			"asset_ids":       map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "本方向要测试/攻击的【目标资产 id】（**尽量传**，0/1/多个；是 list_assets 返回的资产 id，不是探索节点 id）：这条探索方向针对哪些资产（站点/接口/参数/主机等）。只要方向围绕某些具体资产就务必传上——它是「这条探索打哪些目标」的结构化标记，用于覆盖去重、把意图连入资产链路。仅当纯全局侦察、确实没有具体目标资产时才留空。"},
-			"parent_ids":      map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "上游锚点 id（可选，0/1/多个）：本方向由哪些【已确认的事实(fact)/发现(finding)】综合得出。**只能填已存在的 fact/finding 节点 id,不能填意图/目标/提示**——意图必须锚在已确认知识上,发现驱动而非凭空规划。多个事实共同产生一个新意图就传多个;顶层全新侦察方向请留空（会自动挂到任务起点 origin fact）。"},
-			"priority":        intp("优先级 0-10；无路线默认5，有真实入口与证据锚点的具体路线默认8，猜测路线默认3。覆盖路线默认值须填 priority_reason。"),
-			"priority_reason": str("调整路线默认优先级的具体理由，不得用类型覆盖绕过停止或预算限制"),
+			"intents":         map[string]any{"type": "array", "description": "[Priority: use this] Array of new exploration directions to process in order. Each element shares the same fields as the top-level fields (summary/vuln_type/proof/asset_ids", "items": map[string]any{"type": "object"}},
+			"summary":         str("[Single line] Describe this exploration direction in one sentence: what + why. Declare the type structurally using vuln_type, not just in the summary."),
+			"vuln_type":       str("Target vulnerability type for this direction: use standard names or aliases from the SRC types directory where collect: yes (directory = standards/src-acceptance.md's ~~~types section; tool errors list current collectable types). Standard types explicitly excluded (collect: no) and ad-hoc types outside the directory will be rejected. Leave empty for pure reconnaissance/information gathering = no type."),
+			"proof":           str("Minimal proof artifact for this type (optional): What counts as proof for this direction. Defaults to the proof copy in the directory for that type; can be overridden by a more direction-specific artifact. Only applies when this direction carries a vuln_type."),
+			"asset_ids":       map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "The [target asset ids] to test/attack in this direction (**pass as many as possible**; 0/1/multiple; these are asset ids returned by list_assets, not exploration node ids): This exploration direction targets which assets (sites/interfaces/parameters/host, etc.). If the direction revolves around specific assets, always pass them—it is the structured tag for 'which targets this exploration hits,' used for deduplication and linking intent to the asset chain. Leave empty only for pure global reconnaissance with no concrete target assets."},
+			"parent_ids":      map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Upstream anchor ids (optional, 0/1/multiple): The facts/findings that collectively produced this direction. **Only fill existing fact/finding node ids, never intent/target/prompts**—intent must anchor on confirmed knowledge, driven by findings rather than empty planning. Pass multiple ids if several facts jointly produce a new intent; leave empty for top-level fresh reconnaissance (automatically attaches to the task origin fact)."},
+			"priority":        intp("Priority 0-10; no route defaults to 5, concrete route with evidence anchors defaults to 8, speculative route defaults to 3. Coverage route default must include priority_reason."),
+			"priority_reason": str("Concrete rationale for adjusting route default priority; do not use type overrides to bypass stop or budget limits"),
 			"route":           routeSchema(),
-			"route_cap":       intp("可选：覆盖该路线默认 6 次执行意图上限；仅在路线有明确运营理由时设置，设置后持久生效"),
+			"route_cap":       intp("Optional: override route default 6 execution intent cap; set only with clear operational justification, persists after setting"),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -1390,10 +1390,10 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 			}
 			_ = json.Unmarshal(in, &a)
 			batch := len(a.Intents) > 0
-			// route 只描述单条路线：批量时每条意图各带自己的 route，顶层 route
-			// 语义不明（套用到所有条目会张冠李戴），明确拒绝。
+			// route 只描述单条路线：批量时每条Intent各带自己的 route，顶层 route
+			// 语义不明（套用到所有条目Will张冠李戴），明确Reject。
 			if batch && a.intentItem.Route != nil {
-				return actool.Errorf("批量模式不能带顶层 route：请把每条意图的 route 放进 intents 数组的各元素内"), nil
+				return actool.Errorf("Batch mode cannot include a top-level route: put each intent's route inside the route field of its element in the intents array"), nil
 			}
 			items := a.Intents
 			if !batch {
@@ -1413,10 +1413,10 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 				createdAny = true
 			}
 
-			// 人经主 agent 直投意图 → 若任务已 done（无 open 目标的 goalless 分支），把它
-			// 拉回 running，worker 才能领这条意图执行。resumeTask 仅由主 agent 的 Chat 接入
+			// 人经主 agent 直投Intent → 若Assign务已 done（无 open Target的 goalless 分支），把它
+			// 拉回 running，worker 才能领这条Intent执Line。resumeTask 仅由主 agent 的 Chat 接入
 			// (SetResumeTask)；planner 的 ToolSet 为 nil，故 planner 自己调 add_intent 时此段
-			// no-op，不影响其正常产意图。意图节点已在上面建好(open)，复活时不会被误判抽干。
+			// no-op，不Impact其正常产Intent。Intent节点已在上面建好(open)，复活时不Will被误判抽干。
 			if createdAny && t.resumeTask != nil {
 				t.resumeTask()
 			}
@@ -1436,7 +1436,7 @@ func (t *ToolSet) addIntent() actool.CoreTool {
 }
 
 func (t *ToolSet) listGoals() actool.CoreTool {
-	return t.readExpTool("list_goals", "列出本任务的目标节点及其状态（open/met），用于判断是否达成。",
+	return t.readExpTool("list_goals", "List this task's target nodes and their states (open/met) to determine if goals are met.",
 		obj(map[string]any{}),
 		func(context.Context, json.RawMessage) (actool.Result, error) {
 			g, _ := t.ts.ListByKind(db.KindGoal, 100)
@@ -1445,11 +1445,11 @@ func (t *ToolSet) listGoals() actool.CoreTool {
 }
 
 func (t *ToolSet) proveGoal() actool.CoreTool {
-	return t.writeExpTool("prove_goal", "当你判断某个发现/事实证明了某个目标达成时调用：把证据节点连到目标节点，并标记目标 met。",
+	return t.writeExpTool("prove_goal", "When you judge a finding/fact proves a goal, call this: link evidence node to goal node and mark goal met.",
 		obj(map[string]any{
-			"goal_id":     idp("目标节点 id"),
-			"evidence_id": idp("证明它的发现/事实节点 id"),
-			"reason":      str("为什么这个证据满足该目标"),
+			"goal_id":     idp("Target node id"),
+			"evidence_id": idp("Prove its discovery/fact node id"),
+			"reason":      str("Why this evidence satisfies the target"),
 		}, "goal_id", "evidence_id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -1460,15 +1460,15 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 			_ = json.Unmarshal(in, &a)
 			goal, ev := pid(a.GoalID), pid(a.EvidenceID)
 			if goal == 0 || ev == 0 {
-				return actool.Errorf("goal_id 和 evidence_id 必填"), nil
+				return actool.Errorf("goal_id and evidence_id are required"), nil
 			}
 			goalNode, err := t.ts.GetNode(goal)
 			if err != nil || goalNode == nil || goalNode.Kind != db.KindGoal {
-				return actool.Errorf("goal_id 必须是本任务的目标节点（关联任务目标只读）"), nil
+				return actool.Errorf("goal_id must be a goal node of this task (task goals are read-only)"), nil
 			}
 			evidenceNode, err := t.ts.GetNodeWithSources(ev)
 			if err != nil || evidenceNode == nil || (evidenceNode.Kind != db.KindFact && evidenceNode.Kind != db.KindFinding) {
-				return actool.Errorf("evidence_id 必须是本任务或直接关联任务的事实/漏洞节点"), nil
+				return actool.Errorf("evidence_id must be a fact/vuln node of this task or a directly associated task"), nil
 			}
 			if err := t.verifyGoal(goalNode, evidenceNode); err != nil {
 				return actool.Errorf("prove_goal rejected by verifier: " + err.Error()), nil
@@ -1476,8 +1476,8 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 			if err := t.ts.ProveGoal(goalNode, evidenceNode, a.Reason); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			// 每标记一个目标 met，就检查本任务是否【所有目标】都已 met；若是，自动判定
-			// 任务完成（置 GoalMet），无需再依赖模型显式调 goal_met。
+			// 每标记一个Target met，就检查本Assign务是No【所有Target】都已 met；若是，自动判定
+			// Assign务完成（置 GoalMet），无需再依赖模型显式调 goal_met。
 			if met, err := t.allGoalsVerified(); err == nil && met {
 				goals, _ := t.ts.ListByKind(db.KindGoal, 1000)
 				allMet := true
@@ -1489,8 +1489,8 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 				}
 				if allMet {
 					t.GoalMet = true
-					t.Reason = fmt.Sprintf("所有 %d 个目标均已 met（最后由 goal %d 触发）", len(goals), goal)
-					return actool.Text(fmt.Sprintf("goal %d marked met；本任务所有目标均已达成，任务自动判定完成", goal)), nil
+					t.Reason = fmt.Sprintf("All %d targets met (last triggered by goal %d)", len(goals), goal)
+					return actool.Text(fmt.Sprintf("goal %d marked met; all task goals achieved; task auto-completed", goal)), nil
 				}
 			}
 			return actool.Text(fmt.Sprintf("goal %d marked met", goal)), nil
@@ -1498,8 +1498,8 @@ func (t *ToolSet) proveGoal() actool.CoreTool {
 }
 
 func (t *ToolSet) goalMet() actool.CoreTool {
-	return writeTool("goal_met", "【立即结束整个任务】仅在全部目标均已通过 prove_goal 证据核验后可调用。它不能绕过逐个证明，也不是用来结束本轮规划；没有新意图或等待 worker 时直接结束本轮即可。",
-		obj(map[string]any{"reason": str("达成理由（必须是目标真正达成的证据，不能是“本轮无新方向”这类结束本轮的理由）")}, "reason"),
+	return writeTool("goal_met", "[End Entire Task Immediately] Call only after all targets pass prove_goal evidence verification. It cannot bypass per-target proof and is not for ending the current planning round; end the round directly when no new intent or worker wait exists.",
+		obj(map[string]any{"reason": str("Rationale for meeting goal")}, "reason"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct{ Reason string }
 			_ = json.Unmarshal(in, &a)
@@ -1519,17 +1519,17 @@ func (t *ToolSet) goalMet() actool.CoreTool {
 // --- worker write tools ---
 
 func (t *ToolSet) addFinding() actool.CoreTool {
-	return writeTool("report_finding", "记录确认的漏洞，用 evidence 提供命令输出、日志等可验证证据。description / impact / remediation 按交付报告文体填写：直接描述功能与根因、已验证的影响、可执行的修复，不写工具名、检索过程或“未绑定流量”之类的过程说明。任务上下文传当前 intent_id。返回的 finding_id 是独立漏洞记录 ID，finding_node_id 是探索节点 ID（第一行保留该节点编号）。", obj(map[string]any{
-		"vulnclass": str("可选：漏洞类别；省略时取当前意图的 vuln_type，填写时须与意图类型一致"), "name": str("漏洞名称"), "severity": str("critical|high|medium|low"), "summary": str("发现摘要（工作记录，不是报告正文）"),
-		"intent_id": idp("当前任务的意图 id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "受影响资产 id"},
-		"evidence":         str("证据/PoC 文本：精选最能证明漏洞的关键片段（≤20 行），完整请求/响应报文应通过 traffic_refs 绑定流量记录，不在 evidence 里整段倾倒"),
-		"description":      str("漏洞描述（交付文体）：功能如何工作、根因、攻击者能做什么；写已验证事实，不写过程旁白；全文 ≤200 字"),
-		"impact":           str("漏洞危害（交付文体）：已验证的数据/权限影响，分条量化"),
-		"remediation":      str("修复建议（交付文体）：可执行的参数级修复，分条"),
-		"session":          str("可选：测试账号与会话上下文。凭据相关性规则：复现依赖登录态/特定账号时才写账号与凭据（角色、账号标识、复验用 Cookie/token、账号来源、隔离方式）；漏洞本身未登录即可复现且与凭据无关时，整段省略，不写无关账号密码"),
-		"evidence_hint_id": idp("可选：本任务中对应此漏洞的提示节点 ID，自动携带其结构化 traffic_refs；不能引用继承提示或其他漏洞的提示"),
-		"traffic_refs": map[string]any{"type": "array", "description": "可选；HTTP/HTTPS 漏洞先检索并逐条核实请求/响应确实支持漏洞结论，再按复现顺序填写真实 ID。TCP 等非 HTTP 漏洞、未采集或找不到确切记录时省略或传 []，不阻止上报；可在 evidence 说明原因并提供其他可验证证据。不要猜测 ID、按域名/时间推定关联或仅为补包重复探测。用途 baseline 正常对照 / proof 漏洞证明 / verification 补充验证 / supporting 辅助证据。",
-			"items": obj(map[string]any{"traffic_id": str("traffic_search 返回的真实流量 ID"), "role": map[string]any{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": str("该流量如何支持漏洞结论")}, "traffic_id")},
+	return writeTool("report_finding", "Record confirmed vulnerabilities, using evidence to provide verifiable artifacts like command outputs and logs. Fill description / impact / remediation in delivery-report style: directly describe functionality and root cause, verified impact, and actionable fixes; avoid tool names, search processes, or procedural notes like 'traffic not bound'. Pass the current intent_id in task context. The returned finding_id is an independent vulnerability record ID, while finding_node_id is the exploration node ID (keep this node number on the first line).", obj(map[string]any{
+		"vulnclass": str("Optional: vulnerability category; if omitted, defaults to current intent's vuln_type; must match intent type"), "name": str("Vulnerability name"), "severity": str("critical|high|medium|low"), "summary": str("Discovery summary (work log, not report body)"),
+		"intent_id": idp("Current task's intent id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Affected asset id"},
+		"evidence":         str("Evidence/PoC text: Curated key fragments proving the vulnerability (≤20 lines). Complete request/response payloads should be bound to traffic records via traffic_refs, not dumped in full within evidence."),
+		"description":      str("Vulnerability description (delivery format): how the feature works, root cause, what an attacker can do; state only verified facts, no process narration; ≤200 characters total."),
+		"impact":           str("Vulnerability Impact (Delivery Format): Verified data/permission impact, quantified per line"),
+		"remediation":      str("Remediation suggestions (delivery style): executable parameter-level fixes, itemized"),
+		"session":          str("Optional: test accounts and session context. Credential relevance rule: write account and credential details (role, account identifier, verification Cookie/token, account source, isolation method) only when reproduction depends on login state or a specific account; if the vulnerability can be reproduced without login and is credential-agnostic, omit the entire section and do not include unrelated account/password info."),
+		"evidence_hint_id": idp("Optional: the prompt node ID corresponding to this vulnerability in this task, automatically carrying its structured traffic_refs; cannot reference inherited prompts or prompts from other vulnerabilities"),
+		"traffic_refs": map[string]any{"type": "array", "description": "Optional; for HTTP/HTTPS vulnerabilities, first search and verify each request/response indeed supports the vulnerability conclusion, then fill real IDs in reproduction order. For non-HTTP vulnerabilities like TCP, uncollected data, or no exact match, omit or pass [], not blocking reporting; explain reasons in evidence and provide other verifiable artifacts. Do not guess IDs, infer association by domain/time, or repeat probes solely to patch missing packets. Use for baseline normal comparison / proof vulnerability proof / verification supplementary validation / supporting auxiliary evidence.",
+			"items": obj(map[string]any{"traffic_id": str("Real traffic IDs returned by traffic_search"), "role": map[string]any{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": str("How this traffic supports the vulnerability conclusion")}, "traffic_id")},
 	}, "severity", "summary", "description", "impact", "remediation"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 		var a struct {
 			VulnClass, Name, Severity, Summary, Evidence string
@@ -1543,20 +1543,20 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			return actool.Errorf(err.Error()), nil
 		}
 		if t.ts == nil {
-			return actool.Errorf("report_finding 需要任务上下文；平台对话请通过 add_task_hint 向对应任务交接漏洞，并在提示中携带已有的 traffic_refs，由任务 Agent 登记。已登记漏洞可用 bind_finding_traffic 补绑。"), nil
+			return actool.Errorf("report_finding requires task context; for platform conversations, hand over vulnerabilities via add_task_hint to the corresponding task, including existing traffic_refs in the hint for the task Agent to register. Registered vulnerabilities can be re-bound using bind_finding_traffic."), nil
 		}
 		if strings.TrimSpace(a.Description) == "" || strings.TrimSpace(a.Impact) == "" || strings.TrimSpace(a.Remediation) == "" {
-			return actool.Errorf("description / impact / remediation 必填：报告直接采用这三个字段，请按交付文体补全后重试；session 可选"), nil
+			return actool.Errorf("description / impact / remediation are required: the report directly uses these three fields; complete them in delivery style and retry; session is optional."), nil
 		}
 		if !db.ValidSeverity(a.Severity) {
-			return actool.Errorf("severity 必须为 critical / high / medium / low 之一（按 SRC 定级纪律选择：拿不准降级不升级）"), nil
+			return actool.Errorf("Severity must be one of critical / high / medium / low (choose per SRC grading discipline: downgrade if uncertain, never upgrade)."), nil
 		}
 		// 类型归属校验（票 01，取代旧版 SRC 黑名单硬闸）：目录（~~~types）是
-		// 类型归属唯一机器来源。规则①意图锚定：worker 当前意图（ownerNode，
-		// 意图节点）的类型是硬锚——省略 intent_id 时沿用其类型，显式填写须与它
-		// 同桶，改指其他意图也不能绕过；无当前意图时按传入 intent_id 兜底。
-		// 规则②范围规则：collect:false 明确拒收并引用其 stop 文案；规则③目录外
-		// 未知类型放行（词表不堵死新类型）。校验通过后落库统一用规范名。
+		// 类型归属唯一机器来源。规则①Intent锚定：worker 当前Intent（ownerNode，
+		// Intent节点）的类型是硬锚——省略 intent_id 时沿用其类型，显式填Write须与它
+		// 同桶，改指其他Intent也不能绕过；无当前Intent时按传入 intent_id 兜底。
+		// 规则②范围规则：collect:false 明确拒收并Cite其 stop Text案；规则③目录外
+		// Unknown类型Allow（词表不堵死新类型）。校验通过后落库统一用规范名。
 		catalog := srcCatalog()
 		vulnClass := a.VulnClass
 		intentType, intentProof := "", ""
@@ -1591,21 +1591,21 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 						intentProof = e.Proof
 					}
 				}
-				return actool.Errorf(fmt.Sprintf("类型归属不符：本次意图的类型是「%s」（拿什么算数：%s），上报的 vulnclass 是「%s」。请补强已有 finding（同根因不另立报）或 record_fact 记录观察，不要改报类型", intentType, intentProof, a.VulnClass)), nil
+				return actool.Errorf(fmt.Sprintf("Type mismatch: current intent type is '%s' (what we're calculating with: '%s'), reported vulnclass is '%s'. Strengthen existing finding (no duplicate reports for same root cause) or record_fact the observation; do not change reported type.", intentType, intentProof, a.VulnClass)), nil
 			}
 		}
 		if entry, ok := catalog.lookup(vulnClass); ok && !entry.Collect {
-			return actool.Errorf(fmt.Sprintf("该类型「%s」不在 SRC 收取范围：%s。请改用 record_fact 记录观察，或改报目录内 collect: yes 的可收类型", entry.Name, entry.Stop)), nil
+			return actool.Errorf(fmt.Sprintf("Vulnerability type '%s' is outside SRC collection scope: %s. Use record_fact to log observations, or report collect: yes types within directory.", entry.Name, entry.Stop)), nil
 		}
 		if entry, ok := catalog.lookup(vulnClass); ok {
 			vulnClass = entry.Name
 		}
-		// 同类上限闸：单任务内单一漏洞类型的有效产出（pending+confirmed）触顶即
-		// 拒收并引导转向；上限值与折叠词表均在热载标准文件维护（见 finding_cap.go
+		// Same-type limit闸：单Assign务内单一Vulnerability Type的有效产出（pending+confirmed）触顶即
+		// 拒收并引导转向；上限值与折叠词表均在热载标准Text件维护（见 finding_cap.go
 		// 与 srchunting.go），代码不含类型词表常量（ADR-0004）。归属校验通过的类型
 		// 才参与计数，两个闸互不干扰。
 		if n, limit, reached := t.srcClassCapReached(vulnClass); reached {
-			return actool.Errorf(fmt.Sprintf("同类上限触顶：本任务该类型（%s）有效产出已达 %d/%d，不再接收新 finding。请补强已有 finding（追加证据与影响面，同根因不另立新报），或改用 record_fact 记录本次观察，并把探索方向转向其他未触顶类型", vulnClass, n, limit)), nil
+			return actool.Errorf(fmt.Sprintf("Category limit reached: this task's effective output for type (%s) has reached %d/%d, no new findings accepted. Please strengthen existing findings (append evidence and impact scope, do not create new reports for the same root cause) or use record_fact to log this observation and pivot exploration to other non-limited types.", vulnClass, n, limit)), nil
 		}
 		input := db.RecordFindingInput{TaskID: t.taskID, ExplorationID: t.ts.ID(), IntentID: pid(a.IntentID), VulnClass: vulnClass, Name: a.Name, Severity: a.Severity, Summary: a.Summary, Evidence: a.Evidence, Worker: t.worker, AssetIDs: pidList(a.AssetIDs),
 			Description: a.Description, Impact: a.Impact, Remediation: a.Remediation, Session: a.Session}
@@ -1613,12 +1613,12 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		// stripTrafficParameters already removes them from the advertised schema, but
 		// models routinely emit fields anyway — failing here would discard a confirmed
 		// finding over a stray parameter. The success path below reports evidence_status
-		// "not_bound" with the "已关闭，可在页面人工关联" note, which is what the caller needs.
+		// "not_bound" with the "Closed; can be manually linked on page" note, which is what the caller needs.
 		if !findingTrafficBindingEnabled() {
 			a.TrafficRefs, a.EvidenceHintID = nil, nil
 		}
 		if len(a.EvidenceHintID) > 0 && pid(a.EvidenceHintID) <= 0 {
-			return actool.Errorf("evidence_hint_id 必须为有效的提示节点 ID；无交接提示时省略"), nil
+			return actool.Errorf("evidence_hint_id must be a valid hint node ID; omit if no handoff hint exists"), nil
 		}
 		refs, err := t.findingRefsFromHint(pid(a.EvidenceHintID), a.TrafficRefs)
 		if err != nil {
@@ -1628,7 +1628,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		if t.findingRecorder != nil {
 			recorded, err = t.findingRecorder.Record(ctx, input, refs)
 		} else if len(refs) > 0 {
-			return actool.Errorf("流量证据存储不可用；未登记漏洞"), nil
+			return actool.Errorf("Traffic evidence storage unavailable; no vulnerabilities registered"), nil
 		} else {
 			recorded, err = t.ts.RecordFinding(ctx, input)
 		}
@@ -1657,9 +1657,9 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		}{RecordedFinding: recorded, EvidenceStatus: "bound"}
 		if len(recorded.Traffic.Bindings) == 0 {
 			result.EvidenceStatus = "not_bound"
-			result.EvidenceNote = "漏洞已保存，未绑定流量。TCP/无包情形可正常继续；若已有核实的 HTTP 流量，请用可用的 bind_finding_traffic 或漏洞页面补绑，再完成证据交接。不要重复创建漏洞。"
+			result.EvidenceNote = "Vulnerability saved, traffic not bound. TCP/no-packet cases can proceed normally; if verified HTTP traffic exists, use available bind_finding_traffic or the vulnerability page to bind it, then complete evidence handover. Do not duplicate create vulnerabilities."
 			if !findingTrafficBindingEnabled() {
-				result.EvidenceNote = "漏洞已保存。Agent 自动绑定流量已关闭，可在页面人工关联流量。"
+				result.EvidenceNote = "Vulnerability saved. Agent auto-traffic binding is off; you can manually associate traffic on the page."
 			}
 		}
 		raw, _ := json.Marshal(result)
@@ -1676,7 +1676,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 type factItem struct {
 	Summary    string            `json:"summary"`
 	Detail     string            `json:"detail"`
-	Evidence   string            `json:"evidence"`   // 一行关键证据（命令+关键输出行），支撑结论、便于事后核对
+	Evidence   string            `json:"evidence"`   // 一Line关键Evidence（命令+关键输出Line），SupportConclusion、便于事后核对
 	Confidence string            `json:"confidence"` // observed（直接看到）| inferred（据现象推断）
 	IntentID   json.RawMessage   `json:"intent_id"`
 	AssetIDs   []json.RawMessage `json:"asset_ids"`
@@ -1684,11 +1684,11 @@ type factItem struct {
 	Outcome    string            `json:"outcome,omitempty"`
 }
 
-// recordOneFact 写一条 fact 节点并连到意图（intent→yields→fact）。defaultIntent 为
-// 批量时的默认意图（本条未给 intent_id 时用）。
+// recordOneFact Write一条 fact 节点并连到Intent（intent→yields→fact）。defaultIntent 为
+// 批量时的默认Intent（本条未给 intent_id 时用）。
 func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error) {
 	if strings.TrimSpace(it.Summary) == "" {
-		return 0, fmt.Errorf("summary 不能为空")
+		return 0, fmt.Errorf("Summary cannot be empty")
 	}
 	payload := map[string]any{"summary": it.Summary}
 	if it.Detail != "" {
@@ -1713,7 +1713,7 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 	if intent > 0 {
 		node, err := t.ts.GetNode(intent)
 		if err != nil || node == nil || node.Kind != db.KindIntent {
-			return 0, fmt.Errorf("intent_id 必须是本任务的意图（关联任务意图只读）")
+			return 0, fmt.Errorf("intent_id must be an intent of this task (task intents are read-only)")
 		}
 	}
 	// a fact is its OWN node kind (distinct from a vuln finding).
@@ -1729,23 +1729,23 @@ func (t *ToolSet) recordOneFact(it factItem, defaultIntent int64) (int64, error)
 }
 
 func (t *ToolSet) recordFact() actool.CoreTool {
-	return t.writeExpTool("record_fact", "把探索【事实/结论】写入探索图，连到产生它的意图（intent_id）。用于记录探索结果——包括指纹/枚举等【正向结论】，和'端口关闭'/'参数不可注入'/'未发现登录入口'等【否定结论】。\n"+
-		"⚠️一次探索的多个观察要【汇总成一条事实】，不要拆成多条，可以合并成一条事实的就尽量用一条事实表示：summary=对本次结论的总结性一句话，detail=相关细节（可含多个具体项）。例：指纹意图→一条事实 {summary:'识别了 X 站点的技术栈与响应特征', detail:'nginx 1.25 / Vue3 / 200 / title=.. / body_len=..'}，而不是状态码、指纹、标题各记一条。一条意图通常只产出一条事实，拆太碎会让图谱无限膨胀。\n"+
-		"★facts 数组用于一次写多条【彼此不同】的结论（每条可省略 intent_id，默认用顶层 intent_id）。返回 ids 数组，与 facts 等长同序。\n"+
-		"⚠️只写你在工具输出里【真实看到】的结论，不要脑补。evidence 与 confidence 用来防止不准确的结论污染图谱：\n"+
-		"  · evidence=支撑本结论的【一行】关键证据（命令+最能证明的那一两行输出），**务必简洁**——细节已在 detail，这里不要再粘大段输出。\n"+
-		"  · confidence=observed（输出里直接看到）| inferred（据现象推断）。\n"+
-		"  · **否定类结论**（不可注入/端口关闭/未发现入口等）只写\"观察 + 试探性读法\"——陈述你实际看到什么，方向是否放弃由规划者综合全局定；务必给 evidence，手段没穷尽或证据弱（含只探一次、看起来像）标 inferred，确已穷尽且直接看到才标 observed。",
+	return t.writeExpTool("record_fact", "Write exploration [facts/conclusions] into the exploration graph, linking to the generating intent (intent_id). Records exploration results—including fingerprints/enumeration [positive conclusions], and 'port closed'/'parameter not injectable'/'no login entry found' [negative conclusions]."+
+		"⚠️ Multiple observations from a single exploration must be [summarized into one fact], not split into multiple; merge whenever possible: summary=one-sentence summary of the conclusion, detail=relevant details (may include multiple specific items). Example: fingerprint intent → one fact {summary"+
+		"★facts array writes multiple [distinct] conclusions in one call (each may omit intent_id, defaulting to the top-level intent_id). Returns an ids array, same length and order as facts.\n"+
+		"⚠️ Write only conclusions you [actually saw] in the tool output, no hallucination. Use evidence and confidence to prevent inaccurate conclusions from polluting the graph:\n"+
+		"· evidence=One-line key evidence supporting this conclusion (command + most proof-relevant output), **keep it concise**—details are in detail; do not paste large output blocks here.\n"+
+		"confidence=observed (directly seen in output) | inferred (deduced from observed behavior)."+
+		"Negative conclusions (e.g., not injectable, port closed, no entry found) should state only 'observation + tentative reading' — report what you actually saw and let the planner decide whether to abandon the direction based on the big picture. Always include evidence; mark as 'inferred' if the method wasn't exhausted or evidence is weak (including single probes that look like a hit), and mark as 'observed",
 		obj(map[string]any{
-			"facts":      map[string]any{"type": "array", "description": "【有多条不同结论时用】事实数组，元素字段同下方顶层字段（summary/detail/evidence/confidence/intent_id/asset_ids/route/outcome）；省略 intent_id 则用顶层 intent_id。返回 ids 与本数组等长、同序。", "items": map[string]any{"type": "object"}},
-			"summary":    str("对本次探索结论的【总结性一句话】（是对 detail 的概括）"),
-			"intent_id":  idp("产生本事实的意图 id（你领到的意图；批量时作为各条默认）"),
-			"detail":     str("本事实的相关细节：把这次探索的多个观察事实都写进这里"),
-			"evidence":   str("【一行】关键证据：命令 + 最能证明结论的那一两行输出。务必简洁，不要粘大段输出（细节放 detail）。"),
-			"confidence": str("observed（输出里直接看到）| inferred（据现象推断）。否定结论务必如实标注。"),
-			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "相关资产 id（可选，0/1/多个）：该事实涉及哪些资产"},
+			"facts":      map[string]any{"type": "array", "description": "[Use when multiple different conclusions exist] Array of facts; each element shares the same top-level fields (summary/detail/evidence/confidence/intent_id/asset_ids/route/outcome); omit intent_id to inherit the top-level intent_id. Return ids matching this array's length and order.", "items": map[string]any{"type": "object"}},
+			"summary":    str("A single summary sentence of the exploration conclusion (a generalization of detail)"),
+			"intent_id":  idp("The intent id that generated this fact (your assigned intent; default for all items in batch)"),
+			"detail":     str("Relevant facts for this session: include multiple observed facts here"),
+			"evidence":   str("One line: key evidence — command + the 1–2 output lines that best prove the conclusion. Keep it concise; avoid pasting large blocks (details go in detail)."),
+			"confidence": str("observed (directly seen in output) | inferred (deduced from phenomena). Always label negations accurately."),
+			"asset_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Related asset IDs (optional, 0/1/multiple): which assets this fact involves"},
 			"route":      routeSchema(),
-			"outcome":    map[string]any{"type": "string", "description": "本步路线结果（可选）：progress=有进展；negative=有效阴性；blocked=技术受阻；no_interaction=健康窗口暂无交互；service_unavailable=OOB 服务不可用；observation_incomplete=观察窗口未完成、无法判断；insufficient_impact=有交互但危害不足以成报；prerequisite_disproved=前置条件已证伪；variants_exhausted=关键变体已耗尽；impact=危害已证实。不要把所有失败折叠为 negative。"},
+			"outcome":    map[string]any{"type": "string", "description": "This step's route result (optional): progress=advancement made; negative=valid negative; blocked=technically hindered; no_interaction=healthy window with no interaction yet; service_unavailable=OOB service unavailable; observation_incomplete=observation window unfinished, cannot determine; insufficient_impact=interaction exists but impact insufficient for report; prerequisite_disproved=precondition falsified; variants_exhausted=key variants exhausted; impact=impact confirmed. Do not fold all failures into negative."},
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -1791,13 +1791,13 @@ type hintItem struct {
 	TrafficRefs []db.TrafficRef   `json:"traffic_refs"`
 }
 
-// addOneHint 挂一条 hint 节点(active/human)到探索图,可锚定资产,返回 id。
+// addOneHint 挂一条 hint 节点(active/human)到探索图,可锚定Asset,返回 id。
 func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(it.TrafficRefs) > 0 && !findingTrafficBindingEnabled() {
-		return 0, fmt.Errorf("Agent 自动绑定流量已关闭，未保存携带 traffic_refs 的提示；可在系统设置开启，或仅交接文字")
+		return 0, fmt.Errorf("Agent auto-binding of traffic is disabled; hints carrying traffic_refs were not saved. Enable it in system settings, or transfer only text.")
 	}
 	if strings.TrimSpace(it.Text) == "" {
-		return 0, fmt.Errorf("text 不能为空")
+		return 0, fmt.Errorf("Text field cannot be empty")
 	}
 	var anchors []int64
 	for _, raw := range it.AssetIDs {
@@ -1813,8 +1813,8 @@ func (t *ToolSet) addOneHint(it hintItem) (int64, error) {
 	if len(refs) > 0 {
 		payload["traffic_refs"] = refs
 	}
-	// 唤醒 planner 不在此处逐条做——由 addHint 在整批写完后统一触发一次（带上提示文本），
-	// 避免一次 add_hint 多条提示逐条刷屏 planner 的触发行。
+	// 唤醒 planner 不在此处逐条做——由 addHint 在整批Write完后统一触发一次（带上PromptText本），
+	// 避免一次 add_hint 多条Prompt逐条刷屏 planner 的触发Line。
 	return t.ts.AddNode(db.KindHint, payload, 0, "active", "human", anchors)
 }
 
@@ -1824,13 +1824,13 @@ type goalItem struct {
 	CoverageMinPct *float64 `json:"coverage_min_pct,omitempty"`
 }
 
-// addOneGoal 挂一条 goal 节点(open)到探索图:连到任务根(origin fact,rel spawns)。
-// origin 取 t.worker(缺省 system):goals 拆解器写入的记 "goals"、主 agent 运行时记
-// "human"。唤醒 planner 由 setGoals 在整批写完后统一做(见下),这里只负责落库。
+// addOneGoal 挂一条 goal 节点(open)到探索图:连到Assign务根(origin fact,rel spawns)。
+// origin 取 t.worker(缺省 system):goals 拆解器Write的记 "goals"、主 agent 运Line时记
+// "human"。唤醒 planner 由 setGoals 在整批Write完后统一做(见下),这里只负责落库。
 func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
-		return 0, fmt.Errorf("text 不能为空")
+		return 0, fmt.Errorf("Text field cannot be empty")
 	}
 	payload := map[string]any{"text": text}
 	if it.CoverageMinPct != nil {
@@ -1856,22 +1856,22 @@ func (t *ToolSet) addOneGoal(it goalItem) (int64, error) {
 	return id, nil
 }
 
-// setGoals 给【本任务】新增探索目标(goal 节点)。既是目标拆解器的提交工具,也是主
-// agent 运行时补目标的工具——同一个受管工具,可在 web 端改描述/schema、按 agent 绑定。
+// setGoals 给【本Assign务】新增探索Target(goal 节点)。既是Target拆解器的提交工具,也是主
+// agent 运Line时补Target的工具——同一个受管工具,可在 web 端改描述/schema、按 agent 绑定。
 func (t *ToolSet) setGoals() actool.CoreTool {
 	return writeTool("set_goals",
-		"给【本任务】新增探索目标(goal)。目标=最终可交付/可核验的结果,不是攻击步骤或侦察动作。\n"+
-			"★优先批量:多个目标放进 goals 数组一次提交,返回 ids 与之等长同序(失败项 id=0,详情见 errors)。单条则省略 goals 直接给顶层 text。\n"+
-			"vulnclass 可选:对应漏洞类(如 SQLi/IDOR),业务逻辑类目标留空。目标是否达成由系统判定标记 met,本工具只负责新增。",
+		"Add an exploration goal(goal) for [this task]. Goal = final deliverable/verifiable result, not an attack step or reconnaissance action.\n"+
+			"★Priority batch: pass multiple targets in the goals array for a single submission, returning ids of equal length and order (failed items get id=0, details in errors). For a single target, omit goals and provide the top-level text directly.\n"+
+			"vulnclass optional: corresponding vulnerability class (e.g. SQLi/IDOR); leave blank for business logic targets. Target achievement marked by system as met; this tool only adds.",
 		obj(map[string]any{
-			"goals":            map[string]any{"type": "array", "description": "【优先用这个】要新增的目标数组,按顺序处理。每个元素:text(必填,一个独立可验证的最终目标)+ vulnclass(可选)。返回 ids 与本数组等长、同序。", "items": map[string]any{"type": "object"}},
-			"text":             str("[单条] 一个独立可验证的最终目标"),
-			"coverage_min_pct": map[string]any{"type": "number", "minimum": 0, "maximum": 100, "description": "可选：仅当用户明确要求资产覆盖百分比时填写 0–100；批量 goals 的每项也支持此字段。"},
-			"vulnclass":        str("[单条] 对应漏洞类(若明确),如 SQLi/IDOR;业务逻辑目标可留空"),
+			"goals":            map[string]any{"type": "array", "description": "[Priority: Use this] Array of new targets to process in order. Each element: text (required, one independently verifiable final target) + vulnclass (optional). Return ids matching this array's length and order.", "items": map[string]any{"type": "object"}},
+			"text":             str("[Single] One independent verifiable final goal"),
+			"coverage_min_pct": map[string]any{"type": "number", "minimum": 0, "maximum": 100, "description": "Optional: fill 0–100 only when user explicitly requests asset coverage percentage; each item in batch goals also supports this field."},
+			"vulnclass":        str("[single] Map to a specific vuln_type if known (e.g., SQLi/IDOR); leave business logic goals blank."),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.ts == nil {
-				return actool.Errorf("set_goals 未启用: ExplorationStore 未初始化"), nil
+				return actool.Errorf("set_goals disabled: ExplorationStore not initialized"), nil
 			}
 			var a struct {
 				Goals    []goalItem `json:"goals"`
@@ -1898,7 +1898,7 @@ func (t *ToolSet) setGoals() actool.CoreTool {
 			}
 			if len(addedTexts) > 0 {
 				// 唤醒 planner(整批一次)。优先 notifyGoal:一次 set_goals 记一条「人新增了
-				// N 个目标:…」触发,不逐条刷屏;拆解器/worker 无此回调 → 退回纯 notify(拆解器
+				// N 个Target:…」触发,不逐条刷屏;拆解器/worker 无此回调 → 退回纯 notify(拆解器
 				// round-0 连 notify 也没接,即无操作,因为此时 planner 尚未启动)。
 				switch {
 				case t.notifyGoal != nil:
@@ -1906,7 +1906,7 @@ func (t *ToolSet) setGoals() actool.CoreTool {
 				case t.notify != nil:
 					t.notify()
 				}
-				// 主 agent 运行时新增目标 → 把已完成/暂停的任务拉回 running 继续跑(终态门会
+				// 主 agent 运Line时新增Target → 把已完成/暂停的Assign务拉回 running 继Continue(终态门Will
 				// 吞掉普通 notify,必须显式复活)。仅 mainagent 接了此回调;拆解器/worker 为 nil。
 				if t.resumeTask != nil {
 					t.resumeTask()
@@ -1933,39 +1933,39 @@ type constraintItem struct {
 }
 
 // addOneConstraint 落一条操作约束到 task_constraints。origin 取 t.worker(缺省 system):
-// 拆解器写 "goals"、主 agent 写 "human"。
+// 拆解器Write "goals"、主 agent Write "human"。
 func (t *ToolSet) addOneConstraint(it constraintItem) (int64, error) {
 	text := strings.TrimSpace(it.Text)
 	if text == "" {
-		return 0, fmt.Errorf("text 不能为空")
+		return 0, fmt.Errorf("Text field cannot be empty")
 	}
 	kind := strings.TrimSpace(strings.ToLower(it.Type))
 	if kind == "" {
 		kind = "deny" // 默认按禁止处理:未标注类型时更保守
 	}
 	if kind != "allow" && kind != "deny" {
-		return 0, fmt.Errorf("type 必须是 allow 或 deny")
+		return 0, fmt.Errorf("type must be allow or deny")
 	}
 	return t.ts.AddConstraint(kind, text, t.worker)
 }
 
-// setConstraints 给【本任务】新增操作约束(allow=允许做什么 / deny=禁止做什么)。既是目标
-// 拆解器 round-0 抽约束的提交工具,也是主 agent 运行时补约束的工具——同一受管工具,可在 web
-// 端改描述/schema、按 agent 绑定。约束会被注入 planner/worker 的系统提示以约束探索边界。
+// setConstraints 给【本Assign务】新增操作约束(allow=允许做什么 / deny=禁止做什么)。既是Target
+// 拆解器 round-0 抽约束的提交工具,也是主 agent 运Line时补约束的工具——同一受管工具,可在 web
+// 端改描述/schema、按 agent 绑定。约束Will被Injection planner/worker 的系统Prompt以约束探索边Boundary。
 func (t *ToolSet) setConstraints() actool.CoreTool {
 	return writeTool("set_constraints",
-		"给【本任务】新增操作约束,用来框定探索边界:type=allow(允许做的操作)或 deny(禁止做的操作)。\n"+
-			"约束=对『可以/不可以做哪些操作』的规定(如『仅测当前端口,不扫其他端口』『禁止对生产库做写操作』『只允许被动侦察』),不是目标、也不是攻击步骤。\n"+
-			"★优先批量:多条放进 constraints 数组一次提交,返回 ids 与之等长同序(失败项 id=0,详情见 errors)。单条则省略 constraints 直接给顶层 text/type。\n"+
-			"只登记任务目标/描述里【明确写出】的约束,不要臆造;拿不准类型时用 deny(更保守)。",
+		"Add operational constraints to [this task] to bound exploration scope: type=allow (permitted actions) or deny (forbidden"+
+			"Constraints are rules about 'what can/cannot be done' (e.g., 'only test current ports, not others', 'no write operations on production DB', 'passive reconnaissance only'), not goals or attack steps."+
+			"★Batch priority: submit multiple constraints in one array, returns ids array of equal length and order (failed items id=0, details in errors). For single items, omit constraints and provide text/type at the top level."+
+			"Register only constraints explicitly stated in task goal/description; do not invent; default to deny if uncertain type (more conservative).",
 		obj(map[string]any{
-			"constraints": map[string]any{"type": "array", "description": "【优先用这个】要新增的约束数组,按顺序处理。每个元素:text(必填,一条约束)+ type(allow|deny)。返回 ids 与本数组等长、同序。", "items": map[string]any{"type": "object"}},
-			"text":        str("[单条] 一条操作约束的内容"),
-			"type":        str("[单条] allow(允许)或 deny(禁止);缺省按 deny 处理"),
+			"constraints": map[string]any{"type": "array", "description": "[Priority: Use this] Array of new constraints to process in order. Each element: text (required, one constraint) + type (allow|deny). Return ids matching this array's length and order.", "items": map[string]any{"type": "object"}},
+			"text":        str("[Single] Content of one operation constraint"),
+			"type":        str("[single] allow or deny; defaults to deny if unspecified."),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.ts == nil {
-				return actool.Errorf("set_constraints 未启用: ExplorationStore 未初始化"), nil
+				return actool.Errorf("set_constraints disabled: ExplorationStore not initialized"), nil
 			}
 			var a struct {
 				Constraints    []constraintItem `json:"constraints"`
@@ -2002,13 +2002,13 @@ func (t *ToolSet) setConstraints() actool.CoreTool {
 }
 
 func (t *ToolSet) addHint() actool.CoreTool {
-	return t.writeExpTool("add_hint", "把人类/主 agent 的战略提示挂到探索图，规划者下次生成意图时会读到它。\n"+
-		"★优先批量：多条提示放进 hints 数组一次提交（比逐条调用省往返）。返回 ids 数组，与 hints 等长同序（失败项 id=0，详情见 errors）。单条则省略 hints 直接给顶层 text。",
+	return t.writeExpTool("add_hint", "Attach human/main agent strategic prompt to exploration graph; planner reads it on next intent generation.\n"+
+		"★ Batch first: submit multiple hints in a hints array in one call (saves round trips vs. individual calls). Returns an ids array matching hints in length and order (failed items have id=0, details in errors). For a",
 		obj(map[string]any{
-			"hints":        map[string]any{"type": "array", "description": "【优先用这个】要新增的提示数组，按顺序处理。每个元素字段同下方顶层字段（text/asset_ids/traffic_refs）。返回 ids 与本数组等长、同序。", "items": obj(map[string]any{"text": str("提示内容"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}, "traffic_refs": HintTrafficSchema()})},
-			"text":         str("[单条] 提示内容，如'重点挖认证后接口'"),
+			"hints":        map[string]any{"type": "array", "description": "[Priority] Build the new hints array sequentially. Each element shares the top-level fields (text/asset_ids/traffic_refs). Return an ids array matching the length and order of this array.", "items": obj(map[string]any{"text": str("Prompt"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}, "traffic_refs": HintTrafficSchema()})},
+			"text":         str("[Single] prompt content, e.g., 'focus on auth post-exploitation APIs'"),
 			"traffic_refs": HintTrafficSchema(),
-			"asset_ids":    map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "锚定的资产 id（可选，0/1/多个）"},
+			"asset_ids":    map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Anchored asset id (optional, 0/1/multiple)"},
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -2036,8 +2036,8 @@ func (t *ToolSet) addHint() actool.CoreTool {
 			}
 			if len(addedTexts) > 0 {
 				// 唤醒 planner（整批一次）。优先 notifyHint：一次 add_hint 记一条「人新增了
-				// N 条战略提示：…」触发，让 planner 明确"本轮由新增 hint 触发"并看到提示内容；
-				// 未接该回调时退回纯 notify（bare wake，hint 仍折在图里供其自行读取）。
+				// N 条战略Prompt：…」触发，让 planner 明确"This turn triggered by new hint"并看到Prompt；
+				// 未接该回调时退回纯 notify（bare wake，hint 仍折在图里供其自Line读取）。
 				switch {
 				case t.notifyHint != nil:
 					t.notifyHint(addedTexts)
@@ -2062,11 +2062,11 @@ func (t *ToolSet) addHint() actool.CoreTool {
 
 // killWorkTool lets the planner terminate a single running work (by intent id).
 func (t *ToolSet) killWorkTool() actool.CoreTool {
-	return t.writeExpTool("kill_work", "终止一条正在运行的意图(work)。用于叫停跑偏/无意义的探索；被终止的意图标记为 stopped，不再自动重领。先用 get_worker_output 看看它在干嘛再决定。",
-		obj(map[string]any{"intent_id": idp("要终止的意图 id（= work 句柄）")}, "intent_id"),
+	return t.writeExpTool("kill_work", "Terminate a running intent (work). Use this to stop off-track or meaningless exploration; terminated intents are marked stopped and won't auto-reclaim. Check what it's doing with get_worker_output first before deciding.",
+		obj(map[string]any{"intent_id": idp("Intent ID to terminate (= work handle)")}, "intent_id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.killWork == nil {
-				return actool.Errorf("kill_work 当前不可用"), nil
+				return actool.Errorf("kill_work currently unavailable"), nil
 			}
 			var a struct {
 				IntentID json.RawMessage `json:"intent_id"`
@@ -2074,32 +2074,32 @@ func (t *ToolSet) killWorkTool() actool.CoreTool {
 			_ = json.Unmarshal(in, &a)
 			id := pid(a.IntentID)
 			if id <= 0 {
-				return actool.Errorf("intent_id 必填"), nil
+				return actool.Errorf("intent_id is required"), nil
 			}
 			node, err := t.ts.GetNode(id)
 			if err != nil || node == nil || node.Kind != db.KindIntent {
-				return actool.Errorf("intent_id 必须是本任务的意图（关联任务意图只读）"), nil
+				return actool.Errorf("intent_id must be an intent of this task (task intents are read-only)"), nil
 			}
 			if err := t.killWork(id); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			return actool.Text(fmt.Sprintf("已向意图 %d 的 work 发送终止信号", id)), nil
+			return actool.Text(fmt.Sprintf("Termination signal sent to work for intent %d", id)), nil
 		})
 }
 
 // steerWorkTool lets the planner inject a mid-run course-correction into a running
 // work WITHOUT killing it: the message reaches the worker before its next tool call,
 // which re-plans its next step (already-gathered context is kept). For in-intent
-// nudges ("停做 X、聚焦 Y"); if the whole direction is wrong use kill_work + a new intent.
+// nudges ("Stop doing X, focus on Y"); if the whole direction is wrong use kill_work + a new intent.
 func (t *ToolSet) steerWorkTool() actool.CoreTool {
-	return t.writeExpTool("steer_work", "给一条正在运行的意图(work)实时注入纠偏指令，不打断它、不丢已有进展：worker 会在下一步动作前收到你的指令并据此调整。用于'别再走 X、聚焦 Y'这类【意图内】纠偏；若方向整个错了应改用 kill_work 再下新意图。建议先用 get_worker_output 看它在干嘛。",
+	return t.writeExpTool("steer_work", "Inject a real-time correction instruction into a running intent (work) without interrupting it or losing progress: the worker will receive your instruction before the next action and adjust accordingly. Use this for [intent-level] corrections like 'stop pursuing X, focus on Y'; if the overall direction is wrong, use kill_work and dispatch a new intent instead. Recommended to first check what it's doing with get_worker_output.",
 		obj(map[string]any{
-			"intent_id": idp("要纠偏的意图 id（= work 句柄）"),
-			"message":   str("给 worker 的纠偏指令，明确让它停止什么、转向什么"),
+			"intent_id": idp("Intent ID to correct (= work handle)"),
+			"message":   str("Correction directive for the worker: explicitly tell it what to stop and what to pivot to"),
 		}, "intent_id", "message"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.steerWork == nil {
-				return actool.Errorf("steer_work 当前不可用"), nil
+				return actool.Errorf("steer_work currently unavailable"), nil
 			}
 			var a struct {
 				IntentID json.RawMessage `json:"intent_id"`
@@ -2108,19 +2108,19 @@ func (t *ToolSet) steerWorkTool() actool.CoreTool {
 			_ = json.Unmarshal(in, &a)
 			id := pid(a.IntentID)
 			if id <= 0 {
-				return actool.Errorf("intent_id 必填"), nil
+				return actool.Errorf("intent_id is required"), nil
 			}
 			node, err := t.ts.GetNode(id)
 			if err != nil || node == nil || node.Kind != db.KindIntent {
-				return actool.Errorf("intent_id 必须是本任务的意图（关联任务意图只读）"), nil
+				return actool.Errorf("intent_id must be an intent of this task (task intents are read-only)"), nil
 			}
 			if strings.TrimSpace(a.Message) == "" {
-				return actool.Errorf("message 必填"), nil
+				return actool.Errorf("message is required"), nil
 			}
 			if err := t.steerWork(id, a.Message); err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
-			return actool.Text(fmt.Sprintf("已向意图 %d 的 work 注入纠偏指令（下一步生效）", id)), nil
+			return actool.Text(fmt.Sprintf("Correction directive injected into work for intent %d (takes effect on next step)", id)), nil
 		})
 }
 
@@ -2128,19 +2128,19 @@ func (t *ToolSet) steerWorkTool() actool.CoreTool {
 // information. It reuses the engine's ExecuteWithMessage path (no parallel
 // scheduler) and charges the run to the same route budget.
 func (t *ToolSet) continueIntent() actool.CoreTool {
-	return t.writeExpTool("continue_intent", "在原意图的同一会话上再执行一轮，用新的技术信息续跑同一路线（不新建意图、不重置去重或预算）。适用于原意图正常结束、但已有新的 fact/finding 或尚未测试的关键变体；路线预算按运行次数累计，达到上限或路线已停止时拒绝。",
+	return t.writeExpTool("continue_intent", "Execute another round on the original intent's same session, continuing the same path with new technical information (do not create a new intent, do not reset deduplication or budget). Applicable when the original intent completed normally but new facts/findings or untested key variants exist; path budget accumulates by run count and is rejected upon reaching the limit or when the path stops.",
 		obj(map[string]any{
-			"intent_id":  idp("要续跑的原意图 id"),
-			"message":    str("交给原 worker 的新技术信息与下一步动作（明确新事实/新变体，不能只换措辞）"),
-			"parent_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "本次续跑依据的新 fact/finding id（至少一个此前未用于该路线的实质证据）"},
+			"intent_id":  idp("Original intent id to resume"),
+			"message":    str("New technical information and next steps for the original worker (explicit new facts/variants, not just rewording)"),
+			"parent_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "New fact/finding id(s) for this rerun (at least one substantive evidence not previously used on this route)"},
 			"route":      routeSchema(),
-			"route_cap":  intp("可选：为该路线设置持久预算；不填则沿用默认或已有上限"),
+			"route_cap":  intp("Optional: set a persistent budget for this route; defaults or existing limits apply if omitted"),
 		}, "intent_id", "message"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			unlock := t.ts.LockRouteAdmission()
 			defer unlock()
 			if t.continueWork == nil {
-				return actool.Errorf("continue_intent 当前不可用"), nil
+				return actool.Errorf("continue_intent currently unavailable"), nil
 			}
 			var a struct {
 				IntentID  json.RawMessage   `json:"intent_id"`
@@ -2152,21 +2152,21 @@ func (t *ToolSet) continueIntent() actool.CoreTool {
 			_ = json.Unmarshal(in, &a)
 			id := pid(a.IntentID)
 			if id <= 0 {
-				return actool.Errorf("intent_id 必填"), nil
+				return actool.Errorf("intent_id is required"), nil
 			}
 			if strings.TrimSpace(a.Message) == "" {
-				return actool.Errorf("message 必填：说明新增的技术信息与下一步"), nil
+				return actool.Errorf("message is required: describe new technical details and next step"), nil
 			}
 			node, err := t.ts.GetNode(id)
 			if err != nil || node == nil || node.Kind != db.KindIntent {
-				return actool.Errorf("intent_id 必须是本任务的意图"), nil
+				return actool.Errorf("intent_id must belong to this task's intent"), nil
 			}
 			if node.State != "done" && node.State != "blocked" && node.State != "exhausted" && node.State != "stopped" {
-				return actool.Errorf(fmt.Sprintf("只能续跑已结束的意图（done/blocked/exhausted/stopped），当前状态 %s；运行中的用 steer_work，未跑的会由 worker 自动领取", node.State)), nil
+				return actool.Errorf(fmt.Sprintf("Only resume completed intents (done/blocked/exhausted/stopped); current state is %s. Use steer_work for running ones; unstarted ones will be auto-picked up by the worker.", node.State)), nil
 			}
 			var payload map[string]any
 			if json.Unmarshal(node.Payload, &payload) != nil {
-				return actool.Errorf("意图 payload 无法解析"), nil
+				return actool.Errorf("Intent payload cannot be parsed"), nil
 			}
 			original := routeFromPayload(payload)
 			route := a.Route
@@ -2174,14 +2174,14 @@ func (t *ToolSet) continueIntent() actool.CoreTool {
 				route = routeFromPayload(payload)
 			}
 			if route == nil {
-				return actool.Errorf("该意图没有路线信息：请传 route（入口/机制族/组件/参数）或改用 add_intent"), nil
+				return actool.Errorf("This intent lacks route info: pass route(entry/technique family/component/"), nil
 			}
 			if original == nil || routeIdentity(original.Entry, original.Family, original.Component, original.Parameter) != routeIdentity(route.Entry, route.Family, route.Component, route.Parameter) {
-				return actool.Errorf("续跑不得改变原意图的路线身份；新入口或机制请用 add_intent"), nil
+				return actool.Errorf("Continuation runs must not alter the original intent's route identity; use add_intent for new entry points or mechanisms"), nil
 			}
 			parents := pidList(a.ParentIDs)
 			if len(parents) == 0 {
-				return actool.Errorf("parent_ids 必填：续跑必须引用此前未用于该路线的实质 fact/finding"), nil
+				return actool.Errorf("parent_ids required: rerun must cite substantive fact/finding not previously used on this route"), nil
 			}
 			states := t.routeStates()
 			state := states[routeIdentity(route.Entry, route.Family, route.Component, route.Parameter)]
@@ -2199,7 +2199,7 @@ func (t *ToolSet) continueIntent() actool.CoreTool {
 				return actool.Errorf(err.Error()), nil
 			}
 			if !prepared {
-				return actool.Errorf(fmt.Sprintf("意图 %d 状态已变化，未续跑", id)), nil
+				return actool.Errorf(fmt.Sprintf("Intent %d state changed, not resuming", id)), nil
 			}
 			routePayload := map[string]any{}
 			if raw, err := json.Marshal(normalizedRoute(route)); err == nil {
@@ -2213,14 +2213,14 @@ func (t *ToolSet) continueIntent() actool.CoreTool {
 				_ = t.ts.RestoreIntentContinuation(node)
 				return actool.Errorf(err.Error()), nil
 			}
-			return actool.Text(fmt.Sprintf("intent %d 已续跑（按同路线预算计次）", id)), nil
+			return actool.Text(fmt.Sprintf("intent %d resumed (counted against same-route budget)", id)), nil
 		})
 }
 
-// getWorkerOutput returns a work's final (or截至中止时的) conclusion text by intent id.
+// getWorkerOutput returns a work's final (or截至Middle止时的) conclusion text by intent id.
 func (t *ToolSet) getWorkerOutput() actool.CoreTool {
-	return t.readExpTool("get_worker_output", "取本任务或直接关联任务某条意图(work)的最终输出结论。关联任务结果带 source_task_id/inherited=true 且只读。正常结束返回其总结；被终止(stopped)/异常的 work 返回其截至中止时的最后输出。",
-		obj(map[string]any{"intent_id": idp("意图 id（= work 句柄）")}, "intent_id"),
+	return t.readExpTool("get_worker_output", "Retrieve the final output conclusion of a specific intent (work) from this task or its directly linked task. Linked task results carry source_task_id/inherited=true and are read-only. Return its summary on normal completion; for stopped/abnormal work, return the last output up to the interruption point.",
+		obj(map[string]any{"intent_id": idp("Intent id (= work handle)")}, "intent_id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
 				IntentID json.RawMessage `json:"intent_id"`
@@ -2228,14 +2228,14 @@ func (t *ToolSet) getWorkerOutput() actool.CoreTool {
 			_ = json.Unmarshal(in, &a)
 			id := pid(a.IntentID)
 			if id <= 0 {
-				return actool.Errorf("intent_id 必填"), nil
+				return actool.Errorf("intent_id is required"), nil
 			}
 			intentNode, err := t.ts.GetNodeWithSources(id)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
 			}
 			if intentNode == nil || intentNode.Kind != db.KindIntent {
-				return actool.Errorf("intent_id 不属于本任务或其直接关联任务"), nil
+				return actool.Errorf("intent_id does not belong to this task or its direct child tasks"), nil
 			}
 			acts, _, err := t.ts.ActivityListWithSources(id, 0, 1000)
 			if err != nil {
@@ -2258,10 +2258,10 @@ func (t *ToolSet) getWorkerOutput() actool.CoreTool {
 			if pick == nil {
 				if intentNode.Inherited {
 					return jsonResult(inheritedMap(map[string]any{
-						"intent_id": id, "final_text": "（该 work 尚无任何输出）",
+						"intent_id": id, "final_text": "(This work has no output yet)",
 					}, intentNode.SourceTaskID))
 				}
-				return actool.Text("（该 work 尚无任何输出）"), nil
+				return actool.Text("(This work has no output yet)"), nil
 			}
 			detail, _ := t.ts.ActivityDetailWithSources(pick.ID)
 			if detail == "" {
@@ -2301,16 +2301,16 @@ func traceSteps(acts []db.Activity) []map[string]any {
 // few specific steps. Thinking steps are excluded everywhere.
 func (t *ToolSet) getWorkerTrace() actool.CoreTool {
 	return t.readExpTool("get_worker_trace",
-		"查看某条意图(work)的【执行过程】（区别于 get_worker_output 只给最终结论）。三种用法：\n"+
-			"① 只传 intent_id → 返回该 work 每一步的摘要流（summary≤100字，含 step_id；只是动作轮廓，不含完整输出）；\n"+
-			"② intent_id + q → 只返回命中关键字的步骤摘要（在摘要和完整输出里都搜；仍只给 summary，要看内容用③）；\n"+
-			"③ intent_id + step_ids → 返回这些步骤的完整内容(detail)；一次最多取 5 个，超出只返回前 5 个并在 notice/omitted_step_ids 里告知未取的。\n"+
-			"典型流程：先①/②定位可疑步骤的 step_id，再用③取其完整输出。不含思考(thinking)步骤。支持直接关联任务的历史 trace；其结果带 source_task_id/inherited=true 且只读。",
+		"Inspect the [execution process] of a specific intent/work (distinct from get_worker_output which only returns final conclusions). Three usage patterns:\n"+
+			"① Pass only intent_id → returns a summary stream for each step of that work (summary≤100 chars, includes step_id; just action outlines, no full outputs)."+
+			"② intent_id + q → return only the step summary matching keywords (search in both summary and full output; still return only summary, use ③ to view content);\n"+
+			"③ intent_id + step_ids → returns full details for those steps; max 5 per call, excess truncated to first 5 with notice in notice/omitted_step_ids."+
+			"Typical flow: first ①/② locate the step_id of the suspicious step, then ③ retrieve its full output. Exclude thinking steps. Supports direct association with historical task traces; results carry source_task_id/inherited=true and are read-only.",
 		obj(map[string]any{
-			"intent_id": idp("意图 id（= work 句柄）"),
-			"q":         str("关键字：只返回摘要/完整输出命中它的步骤（可选；与 step_ids 互斥）"),
-			"step_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "要取完整内容的 step_id（来自①/②返回；一次最多取 5 个，多传只返回前 5 个，其余在 omitted_step_ids 里列出）"},
-			"limit":     intp("摘要流/检索的返回上限（可选）"),
+			"intent_id": idp("Intent id (= work handle)"),
+			"q":         str("Keywords: return only summary/complete output steps matching it (optional; mutually exclusive with step_ids)."),
+			"step_ids":  map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "To fetch full content, provide step_id (from ①/② return; max 5 per call, extra truncated to first 5, rest listed in omitted_step_ids)."},
+			"limit":     intp("Summary stream/retrieval return limit (optional)"),
 		}, "intent_id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -2322,14 +2322,14 @@ func (t *ToolSet) getWorkerTrace() actool.CoreTool {
 			_ = json.Unmarshal(in, &a)
 			id := pid(a.IntentID)
 			if id <= 0 {
-				return actool.Errorf("intent_id 必填"), nil
+				return actool.Errorf("intent_id is required"), nil
 			}
 			intentNode, nodeErr := t.ts.GetNodeWithSources(id)
 			if nodeErr != nil {
 				return actool.Errorf(nodeErr.Error()), nil
 			}
 			if intentNode == nil || intentNode.Kind != db.KindIntent {
-				return actool.Errorf("intent_id 不属于本任务或其直接关联任务"), nil
+				return actool.Errorf("intent_id does not belong to this task or its direct child tasks"), nil
 			}
 			// ③ detail drill-down by step ids, thinking excluded by the store.
 			if len(a.StepIDs) > 0 {
@@ -2377,8 +2377,8 @@ func (t *ToolSet) getWorkerTrace() actool.CoreTool {
 					// whether another call is worth it; the notice states the same in prose.
 					result["omitted_step_ids"] = omitted
 					result["notice"] = fmt.Sprintf(
-						"每次最多取 %d 个步骤的完整内容，本次已返回前 %d 个（%v），未取的 %d 个为 %v。"+
-							"若这些内容已足够定位，则无需再取剩余步骤；确需继续时，用这些 step_id 再调一次。",
+						"At most %d full steps per call, this returns first %d (%v), remaining %d are %v."+
+							"If this content sufficiently locates the target, skip remaining steps; if continuation is needed, invoke these step_id(s) again.",
 						maxStepIDs, len(ids), ids, len(omitted), omitted)
 				}
 				if intentNode.Inherited {
@@ -2410,12 +2410,12 @@ func (t *ToolSet) getWorkerTrace() actool.CoreTool {
 // summaries (≤100 chars), each tagged with its intent_id for follow-up drill-down.
 func (t *ToolSet) searchAllWorkerTraces() actool.CoreTool {
 	return t.readExpTool("search_all_worker_traces",
-		"【通常不推荐使用，因为系统中已经给了大部分信息了】在【本任务其他 work 的执行过程】里按关键字(q)检索——用于找回某个 worker 见过、却没写进 fact 的东西（某路径/token/报错等）。"+
-			"已自动排除你自己这条意图的步骤（那些本就在你上下文里）。"+
-			"只返回命中步骤的摘要(summary≤100字)，每条带 intent_id；据此再用 get_worker_trace(intent_id, step_ids=[...]) 取完整内容。",
+		"【Generally discouraged as most system info is already provided】Search within this task's other work execution by keyword (q) to recover items a worker observed but never wrote into facts (e.g., a path/token/error)."+
+			"Automatically excluded steps belonging to your own intent (those already in your context)"+
+			"Return only a summary (≤100 chars) of matched steps, each with intent_id; then use get_worker_trace(intent_id, step_ids=[...]) to fetch full content.",
 		obj(map[string]any{
-			"q":     str("关键字（在所有 work 步骤的摘要+完整输出里搜）"),
-			"limit": intp("返回上限，默认 100（可选）"),
+			"q":     str("Keywords (searched across all work step summaries and full outputs)"),
+			"limit": intp("Return limit, default 100 (optional)"),
 		}, "q"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -2424,9 +2424,9 @@ func (t *ToolSet) searchAllWorkerTraces() actool.CoreTool {
 			}
 			_ = json.Unmarshal(in, &a)
 			if strings.TrimSpace(a.Q) == "" {
-				return actool.Errorf("q 必填"), nil
+				return actool.Errorf("q required"), nil
 			}
-			// 排除调用者自身这条意图的步骤（worker 的自有 trace 已在其上下文里）。
+			// 排除调用者自身这条Intent的步骤（worker 的自有 trace 已在其上下Text里）。
 			acts, err := t.ts.ActivityTraceSearchAllWithSources(t.ownerNode, a.Q, a.Limit)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
@@ -2459,12 +2459,12 @@ func (t *ToolSet) searchAllWorkerTraces() actool.CoreTool {
 // no process to inspect).
 func (t *ToolSet) listWorkerTraces() actool.CoreTool {
 	return t.readExpTool("list_worker_traces",
-		"【通常不推荐使用，因为系统中已经给了大部分信息了】列出本任务里【已跑过的 work（意图）】索引：intent_id + 一句话方向(summary) + 状态。"+
-			"你(worker)看不到探索图，用它来发现有哪些 work 值得翻看——再用 get_worker_trace(intent_id) 看其步骤、get_worker_trace(intent_id, step_ids=[...]) 取详情。"+
-			"只列已执行的(running/done/exhausted/blocked/stopped)，不含还没跑的 open。注意：你的任务边界仍是你领到的那条意图，看别的 work 只为复用观察/避免重复劳动。",
+		"[Generally not recommended, as the system already provides most information] List of [executed work (intents)] in this task: intent_id + one-line direction (summary) + status."+
+			"You (worker) cannot see the exploration graph; use it to discover which works merit review — then inspect steps via get_worker_trace(intent_id) and fetch details with get_worker_trace(intent_id, step_ids=[...])."+
+			"Lists only executed states (running/done/exhausted/blocked/stopped), excludes open. Note: your task boundary remains the assigned intent; reviewing other work is for observation/reuse only to avoid redundant labor.",
 		obj(map[string]any{
-			"q":     str("按 summary 关键字过滤（可选）"),
-			"limit": intp("返回上限，默认 50（可选）"),
+			"q":     str("Filter by summary keyword (optional)"),
+			"limit": intp("Return limit, default 50 (optional)"),
 		}),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
@@ -2518,18 +2518,18 @@ func (t *ToolSet) PlannerTools() []actool.CoreTool {
 		t.expandDigest(),
 		t.getWorkerOutput(), t.getWorkerTrace(), t.searchAllWorkerTraces(), t.listGoals(), t.addIntent(), t.proveGoal(), t.goalMet(),
 		t.killWorkTool(), t.steerWorkTool(), t.continueIntent(),
-		// report_finding：规划态势研判时若自身已确证漏洞，可直接登记（与 worker 同工具）。
+		// report_finding：规划态势研判时若自身已确证Vulnerability，可直接登记（与 worker 同工具）。
 		t.addFinding(),
-		// list_companies：查看企业列表 + scope + 资产数（拿 company_id / 理解归属范围）。
+		// list_companies：查看Enterprise列表 + scope + Asset数（拿 company_id / 理解归属范围）。
 		t.listCompanies(),
-		// list_assets：规划时按 DSL 检索全资产库（配合 list_untested_assets 的"范围内未测"视角，
-		// 补上"按域名/指纹/端口/状态码等条件在整库里查"的能力）。
+		// list_assets：规划时按 DSL 检索全Asset库（配合 list_untested_assets 的"No tests in scope."视角，
+		// 补上"Search entire DB by domain/fingerprint/port/status_code etc."的能力）。
 		t.listAssets(),
-		// add_company_scope：规划时可把域名/IP/CIDR/ICP/关键词纳入某公司的资产范围（自动认领命中资产）。
+		// add_company_scope：规划时可把Domain/IP/CIDR/ICP/关键词纳入某公司的Asset范围（自动认领命MiddleAsset）。
 		t.addCompanyScope(),
-		// add_task_scope：主动把整根域/整公司/某子域/IP 纳入本任务测试范围(覆盖度分母)。
+		// add_task_scope：主动把整根域/整公司/某子域/IP 纳入本Assign务Test范围(覆盖度分母)。
 		t.addTaskScope(),
-		// list_untested_assets：按需查本任务范围内未测资产(类型+分页)，自行决定补测。
+		// list_untested_assets：按需查本Assign务No tests in scope.Asset(类型+分页)，自Line决定补测。
 		t.listUntestedAssets(),
 	}
 }

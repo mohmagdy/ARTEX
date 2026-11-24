@@ -54,13 +54,13 @@ func TestGraphOverviewFindingTypeCounts(t *testing.T) {
 	// duplicate and one ignored finding must not count; one unknown class
 	// becomes its own bucket instead of being dropped.
 	addTypedFinding(t, d, store, task.ID, "sql_injection", "")
-	addTypedFinding(t, d, store, task.ID, "SQL 注入", db.FindingConfirmed)
+	addTypedFinding(t, d, store, task.ID, "SQL injection", db.FindingConfirmed)
 	addTypedFinding(t, d, store, task.ID, "idor", "")
 	addTypedFinding(t, d, store, task.ID, "ssrf", db.FindingQuarantined)
 	addTypedFinding(t, d, store, task.ID, "rce", db.FindingFalsePositive)
 	addTypedFinding(t, d, store, task.ID, "stored_xss", db.FindingDuplicate)
 	addTypedFinding(t, d, store, task.ID, "file_upload", db.FindingIgnored)
-	addTypedFinding(t, d, store, task.ID, "GraphQL 滥用", "")
+	addTypedFinding(t, d, store, task.ID, "GraphQL abuse", "")
 
 	tools := NewToolSet(store, "planner")
 	tools.SetTaskID(task.ID)
@@ -83,7 +83,7 @@ func TestGraphOverviewFindingTypeCounts(t *testing.T) {
 		cnt, _ := r["count"].(int)
 		got[ty] = cnt
 	}
-	want := map[string]int{"注入类": 2, "越权": 1, "graphql滥用": 1}
+	want := map[string]int{"Injection-like": 2, "Privilege": 1, "GraphQL abuse": 1}
 	if len(got) != len(want) {
 		t.Fatalf("buckets = %#v, want %#v", got, want)
 	}
@@ -93,7 +93,7 @@ func TestGraphOverviewFindingTypeCounts(t *testing.T) {
 		}
 	}
 	// Excluded statuses must leave no bucket behind.
-	for _, banned := range []string{"SSRF", "命令执行与反序列化", "存储型 XSS", "文件上传 getshell"} {
+	for _, banned := range []string{"SSRF", "Command execution and deserialization", "Stored XSS", "File upload getshell"} {
 		if _, hit := got[banned]; hit {
 			t.Fatalf("excluded status leaked into bucket %q: %#v", banned, got)
 		}
@@ -141,7 +141,7 @@ func TestGraphOverviewFindingTypeCountsTaskScoped(t *testing.T) {
 	rows, _ := raw["counts"].([]map[string]any)
 	found := false
 	for _, r := range rows {
-		if r["type"] == "命令执行与反序列化" {
+		if r["type"] == "Command execution and deserialization" {
 			found = true
 		}
 	}
@@ -160,11 +160,11 @@ func TestRenderWorkerGraphOverviewDropsFindingTypeCounts(t *testing.T) {
 		"coverage":       map[string]any{"host_count": 2},
 		"finding_type_counts": map[string]any{
 			"cap":    3,
-			"counts": []map[string]any{{"type": "注入类", "count": 3, "full": true}},
+			"counts": []map[string]any{{"type": "Injection-like", "count": 3, "full": true}},
 		},
 	}
 	rendered := renderWorkerGraphOverview(data)
-	if !strings.Contains(rendered, "全局探索态势") {
+	if !strings.Contains(rendered, "Global exploration posture") {
 		t.Fatalf("worker overview preamble missing: %q", rendered)
 	}
 	body := rendered[strings.Index(rendered, "{"):]

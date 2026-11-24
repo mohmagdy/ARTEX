@@ -15,12 +15,12 @@ func TestReviewEditContractAndNarrowing(t *testing.T) {
 			t.Fatal("unsafe automatic rewrite", s)
 		}
 	}
-	valid := `{"decision":"allow","comment":"实际操作：收窄并发；成功后的后果：降低负载；命中规则：A1","rule_id":"A1","edited_arguments":{"threads":2}}`
+	valid := `{"decision":"allow","comment":"Actual operation:收窄并发; Consequences after success:降低负载; Matched rule:A1","rule_id":"A1","edited_arguments":{"threads":2}}`
 	v := ParseVerdict(valid)
 	if v.Action != "allow" || v.RuleCode != "A1" || len(v.EditedArguments) == 0 {
 		t.Fatal(v)
 	}
-	for _, s := range []string{valid[:len(valid)-1], `{"decision":"allow","comment":"实际操作：收窄；成功后的后果：降负载；命中规则：A1","edited_arguments":{}}`} {
+	for _, s := range []string{valid[:len(valid)-1], `{"decision":"allow","comment":"Actual operation:收窄; Consequences after success:降负载; Matched rule:A1","edited_arguments":{}}`} {
 		if ParseVerdict(s).Action != "" {
 			t.Fatal("incomplete edit accepted")
 		}

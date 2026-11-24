@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// TestRetestConsecutiveInconclusive 验证 SRC 复测纪律的「连续」语义：
-// 连续 2 次 inconclusive → false_positive；中间一次 reproduced 断链重数，
-// 之后单次 inconclusive 不触发误报判定。
+// TestRetestConsecutiveInconclusive VerifySRC Re-test discipline的「连续」语义：
+// 连续 2 次 inconclusive → false_positive；Middle间一次 reproduced 断链重数，
+// 之后单次 inconclusive 不触发False positive判定。
 func TestRetestConsecutiveInconclusive(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
@@ -15,7 +15,7 @@ func TestRetestConsecutiveInconclusive(t *testing.T) {
 	}
 	defer d.Close()
 
-	expID, err := d.CreateExploration("retest-consecutive-test", "测试目标")
+	expID, err := d.CreateExploration("retest-consecutive-test", "Test target")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestRetestConsecutiveInconclusive(t *testing.T) {
 	out, err := es.RecordFinding(context.Background(), RecordFindingInput{
 		ExplorationID: expID,
 		VulnClass:     "sqli", Severity: "high",
-		Summary: "注入", Evidence: "poc", Worker: "worker",
+		Summary: "Injection", Evidence: "poc", Worker: "worker",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -34,29 +34,29 @@ func TestRetestConsecutiveInconclusive(t *testing.T) {
 
 	ctx := context.Background()
 
-	// 第 1 次 inconclusive：不触发误报。
-	_ = runRetestForFinding(t, d, ctx, out.FindingID, "inconclusive", "第一次无法确认")
+	// First1 次 inconclusive：不触发False positive。
+	_ = runRetestForFinding(t, d, ctx, out.FindingID, "inconclusive", "First attempt inconclusive")
 	if s := findingStatusByID(t, d, out.FindingID); s != FindingPending {
-		t.Fatalf("第 1 次 inconclusive 后状态 = %q, want pending", s)
+		t.Fatalf("First1 次 inconclusive 后Status = %q, want pending", s)
 	}
 
-	// 中间一次 reproduced：断链 + 佐证有效。
-	_ = runRetestForFinding(t, d, ctx, out.FindingID, "reproduced", "复现成功")
+	// Middle间一次 reproduced：断链 + 佐证有效。
+	_ = runRetestForFinding(t, d, ctx, out.FindingID, "reproduced", "Reproduction success")
 
-	// 之后单次 inconclusive：连续数只有 1，不触发误报。
-	_ = runRetestForFinding(t, d, ctx, out.FindingID, "inconclusive", "再次无法确认")
+	// 之后单次 inconclusive：连续数只有 1，不触发False positive。
+	_ = runRetestForFinding(t, d, ctx, out.FindingID, "inconclusive", "Unable to confirm again")
 	if s := findingStatusByID(t, d, out.FindingID); s != FindingPending {
-		t.Fatalf("断链后单次 inconclusive 状态 = %q, want pending", s)
+		t.Fatalf("断链后单次 inconclusive Status = %q, want pending", s)
 	}
 
-	// 再来一次 inconclusive：连续数 2 → 误报。
-	_ = runRetestForFinding(t, d, ctx, out.FindingID, "inconclusive", "第三次无法确认")
+	// 再来一次 inconclusive：连续数 2 → False positive。
+	_ = runRetestForFinding(t, d, ctx, out.FindingID, "inconclusive", "Third attempt inconclusive")
 	if s := findingStatusByID(t, d, out.FindingID); s != FindingFalsePositive {
-		t.Fatalf("连续 2 次 inconclusive 后状态 = %q, want false_positive", s)
+		t.Fatalf("连续 2 次 inconclusive 后Status = %q, want false_positive", s)
 	}
 }
 
-// runRetestForFinding 走真实复测流程：建复测(含会话) → 启动 → 记录结论 → 完成。
+// runRetestForFinding 走真实复测流程：建复测(含Will话) → 启动 → 记录Conclusion → 完成。
 func runRetestForFinding(t *testing.T, d *DB, ctx context.Context, findingID int64, verdict, summary string) *FindingRetest {
 	t.Helper()
 	r, _, created, err := d.CreateFindingRetest(ctx, findingID, "")
@@ -64,7 +64,7 @@ func runRetestForFinding(t *testing.T, d *DB, ctx context.Context, findingID int
 		t.Fatalf("CreateFindingRetest: %v %v", r, err)
 	}
 	if !created {
-		t.Fatalf("复测被去重(不应有并发活动复测): finding=%d", findingID)
+		t.Fatalf("Re-scan deduplicated (no concurrent active rescan): finding=%d", findingID)
 	}
 	if _, err := d.StartFindingRetest(ctx, r.ID); err != nil {
 		t.Fatal(err)

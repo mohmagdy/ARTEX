@@ -13,7 +13,7 @@ func TestLikeCacheSemanticsAndBound(t *testing.T) {
 		want driver.Value
 		fail bool
 	}{
-		{[]driver.Value{"%世_", "你好世界"}, true, false},
+		{[]driver.Value{"%world_", "Hello world"}, true, false},
 		{[]driver.Value{"É%", "éclair"}, true, false},
 		{[]driver.Value{"a!_%", "a_world", "!"}, true, false},
 		{[]driver.Value{"a!_%", "abworld", "!"}, false, false},

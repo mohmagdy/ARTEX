@@ -24,7 +24,7 @@ type DBFinding struct {
 	TaskID          *int64
 	NodeID          *int64
 	VulnClass       string
-	Name            string // 漏洞名称(可读标题);为空时前端回退展示 VulnClass
+	Name            string // Vulnerability name(可读Title);为Empty时前端回退展示 VulnClass
 	Severity        string
 	Summary         string
 	Evidence        string
@@ -38,20 +38,20 @@ type DBFinding struct {
 
 // Finding triage states (findings.status).
 const (
-	FindingPending       = "pending"        // 待处理
-	FindingInProgress    = "in_progress"    // 处理中
-	FindingConfirmed     = "confirmed"      // 已确认(真实漏洞,未修复)
-	FindingResolved      = "resolved"       // 已处理
-	FindingFixed         = "fixed"          // 已修复
-	FindingFalsePositive = "false_positive" // 误报
-	FindingIgnored       = "ignored"        // 忽略
-	FindingDuplicate     = "duplicate"      // 重复
-	FindingRiskAccepted  = "risk_accepted"  // 风险接受
+	FindingPending       = "pending"        // Pending
+	FindingInProgress    = "in_progress"    // In progress
+	FindingConfirmed     = "confirmed"      // Confirmed(真实Vulnerability,未Remediate)
+	FindingResolved      = "resolved"       // Processed
+	FindingFixed         = "fixed"          // Fixed
+	FindingFalsePositive = "false_positive" // False positive
+	FindingIgnored       = "ignored"        // Ignore
+	FindingDuplicate     = "duplicate"      // Duplicate
+	FindingRiskAccepted  = "risk_accepted"  // risk accepted
 	// FindingQuarantined 是历史语义：旧版词表闸（agent 层 SrcFindingBlocked）的
-	// 隔离区状态。新代码已改用类型目录（collect:false 直接拒收）不再产生此状态，
-	// 该常量仅为保留存量数据的查询/展示与人工放行路径；人工核实确有升级证据后
+	// Quarantine zoneStatus。新代码已改用Type directory（collect:false 直接拒收）不再产生此Status，
+	// 该常量仅为保留存量数据的查询/展示与人工Allow路径；人工核实确有UpgradeEvidence后
 	// 可改回 pending/confirmed。
-	FindingQuarantined = "quarantined" // 隔离(旧版词表闸历史状态)
+	FindingQuarantined = "quarantined" // 隔离(旧版词表闸历史Status)
 )
 
 // ValidFindingStatus reports whether s is a known triage state.
@@ -66,9 +66,9 @@ func ValidFindingStatus(s string) bool {
 
 // Finding severity levels (findings.severity).
 const (
-	SeverityCritical = "critical" // 严重
+	SeverityCritical = "critical" // Critical
 	SeverityHigh     = "high"     // 高
-	SeverityMedium   = "medium"   // 中
+	SeverityMedium   = "medium"   // Middle
 	SeverityLow      = "low"      // 低
 )
 
@@ -158,17 +158,17 @@ type FindingFilter struct {
 	Severity  string // high | medium | low
 	Status    string // pending | false_positive | ignored | resolved
 	VulnClass string
-	TaskID    string // 任务 id(字符串形式;空/非法 = 不按任务筛选)
-	Query     string // 名称/类型/摘要/证据/报告正文的模糊检索关键词
+	TaskID    string // Task id(Word符串形式;Empty/非法 = 不按Assign务筛选)
+	Query     string // Name/类型/Summary/Evidence/报告Body的模糊检索关键词
 	Sort      string // "severity" | "time"
-	// AssetScope 是资产树的节点 key(a:<id> / c:<id> / r:<domain> / __none__),
-	// 选中一个节点等于选中它的整棵子树。空 = 不按资产筛选。
+	// AssetScope 是Asset树的节点 key(a:<id> / c:<id> / r:<domain> / __none__),
+	// 选Middle一个节点等于选Middle它的Entire subtree。Empty = 不按Asset筛选。
 	AssetScope string
 
 	// 下面三个由 applyAssetScope 从 AssetScope 解析而来,调用方不用设置。
-	assetIDs  []int64 // 子树里所有资产 id
-	assetNone bool    // 只要「未关联资产」的发现
-	assetMiss bool    // 选中的节点在当前筛选下不存在 → 结果恒空
+	assetIDs  []int64 // 子树里所有Asset id
+	assetNone bool    // 只要「No assets linked」的发现
+	assetMiss bool    // 选Middle的节点在当前筛选下不存在 → 结果恒Empty
 }
 
 // FindingUnassignedTask is the task filter sentinel for findings whose task is
@@ -191,8 +191,8 @@ func (f FindingFilter) where() (string, []any) {
 	}
 	add("severity", f.Severity)
 	add("status", f.Status)
-	// vulnclass 筛选:含逗号 = 多值 IN(呈现层把选中的规范桶展开成桶内原始写法
-	// 清单传入;空段忽略),单值保持精确匹配不变。
+	// vulnclass 筛选:含逗号 = 多值 IN(呈现层把选Middle的规范桶展开成桶内原始Write法
+	// 清单传入;Empty段Ignore),单值保持精确匹配不变。
 	if f.VulnClass != "" {
 		if parts := strings.Split(f.VulnClass, ","); len(parts) > 1 {
 			var vals []string
@@ -213,21 +213,21 @@ func (f FindingFilter) where() (string, []any) {
 			add("vulnclass", f.VulnClass)
 		}
 	}
-	// task_id 是 bigint 列,按整数比较(不能走上面的文本 add);空/非法值忽略。
+	// task_id 是 bigint 列,按整数比较(不能走上面的Text本 add);Empty/非法值Ignore。
 	if f.TaskID == FindingUnassignedTask {
 		conds = append(conds, "(f.task_id IS NULL OR t.id IS NULL)")
 	} else if tid, err := strconv.ParseInt(f.TaskID, 10, 64); err == nil && tid > 0 {
 		args = append(args, tid)
 		conds = append(conds, fmt.Sprintf("f.task_id = $%d", len(args)))
 	}
-	// 资产筛选:asset_ids 是 jsonb 数组,@> ANY(...) 能走 idx_findings_asset_ids。
+	// Asset筛选:asset_ids 是 jsonb 数组,@> ANY(...) 能走 idx_findings_asset_ids。
 	switch {
 	case f.assetMiss:
 		conds = append(conds, "FALSE")
 	case f.assetNone:
-		// 「未关联资产」= asset_ids 为空,或者里面的 id 一个都不在 assets 表里
-		// (资产已被删除)。两类都进资产树的未关联桶,这里必须同样收下,否则桶上
-		// 的计数会大于点开后能查到的条数。
+		// 「No assets linked」= asset_ids 为Empty,或者里面的 id 一个都不在 assets 表里
+		// (Asset已被删除)。两类都进Asset树的Unlinked桶,这里必须同样收下,No则桶上
+		// 的计数Will大于点开后能查到的条数。
 		conds = append(conds, `(
 			json_array_length(COALESCE(f.asset_ids, '[]')) = 0
 			OR NOT EXISTS (
@@ -308,7 +308,7 @@ func (d *DB) ListFindingsPage(f FindingFilter, page, pageSize int) ([]*DBFinding
 // deletion; those records intentionally share one "unassigned/deleted" bucket.
 type FindingGroup struct {
 	TaskID          *int64    `json:"task_id"`
-	TaskName        string    `json:"task_name"` // 可选任务名称;空=未命名
+	TaskName        string    `json:"task_name"` // 可选Assign务Name;Empty=未命名
 	TaskDescription string    `json:"task_description"`
 	TaskStatus      string    `json:"task_status"`
 	Count           int       `json:"count"`
@@ -492,8 +492,8 @@ RETURNING id, created_at`, s.expID, audit.NodeID, utf8Clean(audit.Worker), utf8C
 }
 
 // ListFindingsForExport returns findings for the 发现 page 导出功能，携带完整
-// report 字段、不分页。ids 非空时按这批 finding id 精确导出(勾选导出),忽略
-// filter;ids 为空时按 filter 导出(导出当前筛选/全部)。结果按严重等级降序、
+// report Word段、不分页。ids 非Empty时按这批 finding id 精确导出(勾选导出),Ignore
+// filter;ids 为Empty时按 filter 导出(导出当前筛选/全部)。结果按severity level降序、
 // 再按时间倒序,与「导出汇总报告」的分组顺序一致。
 func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, error) {
 	const order = `ORDER BY CASE f.severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END DESC, f.created_at DESC`
@@ -557,16 +557,16 @@ type FindingStats struct {
 	Medium      int                 `json:"medium"`
 	Low         int                 `json:"low"`
 	VulnClasses []string            `json:"vulnclasses"`
-	Tasks       []FindingTaskOption `json:"tasks"` // 有漏洞的任务(供「按任务」下拉)
-	// VulnClassCounts 是类型分布:每个 vulnclass 一行,带总数与已确认数(票 05)。
-	// db 层按原始写法逐行计数(后端原始计数可查);呈现层的规范桶合并由消费方
-	// 做成(见 server 的 stats 折叠),冷档聚合则按原始写法累加进本结构。字段
-	// additive:旧任务归档的 finding_stats 无此键,反序列化自动忽略,不回归。
+	Tasks       []FindingTaskOption `json:"tasks"` // 有Vulnerability的Assign务(供「按Assign务」下拉)
+	// VulnClassCounts 是类型分布:每个 vulnclass 一Line,带总数与Confirmed数(票 05)。
+	// db 层按原始Write法逐Line计数(后端原始计数可查);呈现层的规范桶合并由消费方
+	// 做成(见 server 的 stats 折叠),冷档聚合则按原始Write法累加进本结构。Word段
+	// additive:旧Assign务归档的 finding_stats 无此键,Deserialization自动Ignore,不回归。
 	VulnClassCounts []FindingVulnClassCount `json:"vulnclass_counts"`
 }
 
-// FindingVulnClassCount 是类型分布里一个 vulnclass 的计数行:总数 + 已确认数
-// (status='confirmed')。Values 由呈现层折叠时回填(该桶覆盖的原始写法清单,
+// FindingVulnClassCount 是类型分布里一个 vulnclass 的计数Line:总数 + Confirmed数
+// (status='confirmed')。Values 由呈现层折叠时回填(该桶覆盖的原始Write法清单,
 // 供前端把桶选项展开成列表筛选条件),db 聚合输出不填。
 type FindingVulnClassCount struct {
 	VulnClass string   `json:"vulnclass"`
@@ -575,13 +575,13 @@ type FindingVulnClassCount struct {
 	Values    []string `json:"values,omitempty"`
 }
 
-// FindingTaskOption is one entry in the 发现 page's 任务 filter: a task that has at
+// FindingTaskOption is one entry in the 发现 page's Assign务 filter: a task that has at
 // least one finding, with its description and finding count. Description is empty when
 // the task has since been deleted (finding rows persist), so the frontend falls back to
 // the id.
 type FindingTaskOption struct {
 	ID          int64  `json:"id"`
-	Name        string `json:"name"` // 可选任务名称;空=未命名
+	Name        string `json:"name"` // 可选Assign务Name;Empty=未命名
 	Description string `json:"description"`
 	Count       int    `json:"count"`
 }
@@ -617,7 +617,7 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 		return nil, err
 	}
 
-	// 类型分布:每个 vulnclass 一行,总数 + 已确认数,计数降序(并列按名字升序)。
+	// 类型分布:每个 vulnclass 一Line,总数 + Confirmed数,计数降序(并列按名Word升序)。
 	crows, err := d.Query(`SELECT vulnclass, COUNT(*), COUNT(*) FILTER (WHERE status = 'confirmed')
 		FROM findings WHERE vulnclass <> ''
 		GROUP BY vulnclass ORDER BY COUNT(*) DESC, vulnclass`)
@@ -636,7 +636,7 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 		return nil, err
 	}
 
-	// 任务下拉:有漏洞的任务,带描述(任务删除后为空,前端回退 id)和条数,最新有漏洞的排前。
+	// Assign务下拉:有Vulnerability的Assign务,带描述(Assign务删除后为Empty,前端回退 id)和条数,最新有Vulnerability的排前。
 	trows, err := d.Query(`SELECT f.task_id, COALESCE(t.name, ''), COALESCE(t.description, ''), COUNT(*)
 		FROM findings f
 		LEFT JOIN tasks t ON f.task_id = t.id
@@ -665,8 +665,8 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 	for _, vulnclass := range st.VulnClasses {
 		vulnclasses[vulnclass] = true
 	}
-	// 冷档类型分布按原始写法累加(旧档 finding_stats 无 vulnclass_counts 键 →
-	// 空切片,循环体不执行,additive 兼容)。
+	// 冷档类型分布按原始Write法累加(旧档 finding_stats 无 vulnclass_counts 键 →
+	// Empty切片,循环体不执Line,additive 兼容)。
 	vulnclassCounts := make(map[string]*FindingVulnClassCount, len(st.VulnClassCounts))
 	for i := range st.VulnClassCounts {
 		row := st.VulnClassCounts[i]
@@ -780,9 +780,9 @@ func (d *DB) DeleteFindingsByTask(taskID int64) (int64, error) {
 
 // SetFindingStatus updates one finding's triage state. Returns rows affected.
 //
-// 底层 setter：只改状态、不登记推送事件。生产代码改状态请走
-// SetFindingStatusWithNotify —— 直接调本函数会让「状态变更推送」静默失效。
-// 保留它是为了让不关心通知的用例（参数校验、复测流程）能单独驱动状态。
+// 底层 setter：只改Status、不登记推送事件。生产代码改Status请走
+// SetFindingStatusWithNotify —— 直接调本函数Will让「Status变更推送」静默失效。
+// 保留它是为了让不关心通知的用例（参数校验、复测流程）能单独驱动Status。
 func (d *DB) SetFindingStatus(id int64, status string) (int64, error) {
 	res, err := d.Exec(`UPDATE findings SET status=$1 WHERE id=$2`, status, id)
 	if err != nil {
@@ -827,13 +827,13 @@ func (d *DB) SetFindingSeverity(id int64, severity string) (int64, error) {
 	return d.setFindingCol(id, "severity", "severity", severity)
 }
 
-// SetFindingName updates one finding's 漏洞名称 (+ node payload sync). Empty name is
+// SetFindingName updates one finding's Vulnerability name (+ node payload sync). Empty name is
 // allowed — the frontend falls back to the vuln class for display.
 func (d *DB) SetFindingName(id int64, name string) (int64, error) {
 	return d.setFindingCol(id, "name", "name", name)
 }
 
-// SetFindingVulnClass updates one finding's 漏洞类别 (+ node payload sync).
+// SetFindingVulnClass updates one finding's VulnerabilityCategory (+ node payload sync).
 func (d *DB) SetFindingVulnClass(id int64, vulnclass string) (int64, error) {
 	return d.setFindingCol(id, "vulnclass", "vulnclass", vulnclass)
 }

@@ -130,7 +130,7 @@ func TestMiningStandardsFirstUpgradePreservesCustomPrompt(t *testing.T) {
 		if err != nil || a == nil {
 			t.Fatalf("agent: %v", err)
 		}
-		for _, note := range []string{"user edit", "内置默认"} {
+		for _, note := range []string{"user edit", "built-in default"} {
 			if _, err = s.m.pg.SavePrompt(a.ID, "MY CUSTOM PROMPT", note, "user"); err != nil {
 				t.Fatal(err)
 			}

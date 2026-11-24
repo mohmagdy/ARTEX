@@ -34,7 +34,7 @@ func (s *Server) browserImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.CreateIntent && !s.m.TrafficEnabled() {
-		writeErr(w, 409, "启用流量录制后才能指派探索，worker 需要 traffic_get 读取导入请求")
+		writeErr(w, 409, "Exploration assignment requires traffic_recording enabled; worker needs traffic_get to read import request")
 		return
 	}
 	id, err := tr.ImportBrowser(a.Exchange)
@@ -53,7 +53,7 @@ func (s *Server) browserImport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "traffic saved as "+id+"; graph import failed: "+err.Error())
 		return
 	}
-	t.NotifyHint([]string{"浏览器导入：" + a.Exchange.Method + " " + a.Exchange.URL})
+	t.NotifyHint([]string{"Browser import:" + a.Exchange.Method + " " + a.Exchange.URL})
 	if a.CreateIntent {
 		s.reviveTask(t)
 	}

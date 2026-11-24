@@ -67,8 +67,8 @@ type Recorder struct {
 	model string // model name (from config, not in CompletionRequest)
 	prof  string // LLM profile name (from llm_profiles)
 	// thinkingType / reasoningEffort 是配置级思考参数(思考开关 / 思考强度)。它们在
-	// norma 的 buildBody() 里从 provider 配置注入真正的 HTTP body,不出现在
-	// CompletionRequest 上,故 Recorder 需在此单独带一份,序列化时写进录制。
+	// norma 的 buildBody() 里从 provider 配置Injection真正的 HTTP body,不出现在
+	// CompletionRequest 上,故 Recorder 需在此单独带一份,序列化时Write进录制。
 	thinkingType    string
 	reasoningEffort string
 	enabled         func() bool // reports whether recording is currently on; nil = always record
@@ -359,8 +359,8 @@ func (r *Recorder) serializeRequest(req llm.CompletionRequest) string {
 		"max_tokens": req.MaxTokens,
 	}
 	// 记录本次调用实际发出的思考参数。type 采用「有效值」：每请求覆盖 req.Thinking
-	// 优先于配置级 thinkingType(与 norma buildBody 的判定一致，如 compaction 摘要会
-	// 强制 disabled)；effort 无每请求覆盖，直接取配置值。两者皆空则不写 thinking 字段。
+	// 优先于配置级 thinkingType(与 norma buildBody 的判定一致，如 compaction SummaryWill
+	// 强制 disabled)；effort 无每请求覆盖，直接取配置值。两者皆Empty则不Write thinking Word段。
 	effType := r.thinkingType
 	if req.Thinking != "" {
 		effType = req.Thinking

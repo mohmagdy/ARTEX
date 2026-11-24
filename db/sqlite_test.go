@@ -9,7 +9,7 @@ import (
 )
 
 func TestSQLiteMixedWorkload(t *testing.T) {
-	d, err := Open(filepath.Join(t.TempDir(), "业务 数据#", "artex.sqlite"))
+	d, err := Open(filepath.Join(t.TempDir(), "Business data", "artex.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

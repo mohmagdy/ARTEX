@@ -80,7 +80,7 @@ func TestContinueIntentIdentityAndRollback(t *testing.T) {
 		}
 		return res.Flatten()
 	}
-	if got := call(map[string]any{"entry": "https://example.test/other", "family": "parser"}); !strings.Contains(got, "身份") {
+	if got := call(map[string]any{"entry": "https://example.test/other", "family": "parser"}); !strings.Contains(got, "Identity") {
 		t.Fatal(got)
 	}
 	if got := call(route); !strings.Contains(got, "queue unavailable") {

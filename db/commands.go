@@ -333,7 +333,7 @@ WHERE CAST(task_id AS TEXT)=$1 AND (state IN ('restore_queued','restoring','rest
 		return err
 	}
 	if protected {
-		return fmt.Errorf("%w: 任务归档还原尚未完成，不能删除 LLM 历史记录", ErrTaskArchiveState)
+		return fmt.Errorf("%w: Task archival restoration incomplete; cannot delete LLM history", ErrTaskArchiveState)
 	}
 	return nil
 }

@@ -5,15 +5,15 @@ import (
 	"time"
 )
 
-// LLM 重试策略：五层重试的「次数 + 间隔」全局配置，见 docs/LLM重试设计.md。
-// 存在 settings 表的一个 JSON 值里 —— 它是整机一份的运行参数，不值得为它开一张表；
-// 读取走内置默认兜底，所以键不存在(全新库/从未配置过)时行为与写死常量时代完全一致。
+// LLM Retry策略：五层Retry的「次数 + 间隔」Global Configuration，见 docs/LLMRetry设计.md。
+// 存在 settings 表的一个 JSON 值里 —— 它是整机一份的运Line参数，不值得为它开一张表；
+// 读取走built-in default兜底，所以Key not found(全新库/从未配置过)时Line为与Write死常量时代完全一致。
 
 const settingLLMRetryPolicy = "llm_retry_policy"
 
 // RetryRule is one layer's knob pair. The zero value means "unset":
 //
-//	Attempts   0 = 用内置默认次数; -1 = 关闭该层重试; >0 = 用该值
+//	Attempts   0 = 用built-in default次数; -1 = 关闭该层Retry; >0 = 用该值
 //	IntervalMS 0 = 用该层原本的间隔策略(通常是指数退避); >0 = 改用固定毫秒间隔
 //
 // -1 是「显式关掉」而不是「0 次」，因为 0 已经被「未配置」占用了。
@@ -80,16 +80,16 @@ func (o RetryOverride) Clamped() RetryOverride {
 // per-request layers (a profile may override them, see LLMProfile.Retry);
 // Breaker and Intent are process-wide by nature and live only here.
 type LLMRetryPolicy struct {
-	// Connect：SDK 建连重试(连接重置/超时/429/5xx，流开始前)。默认 3 次、指数退避。
+	// Connect：SDK 建连Retry(Connect重置/超时/429/5xx，流Start前)。默认 3 次、指数退避。
 	Connect RetryRule `json:"connect"`
-	// Empty：SDK 空响应重试(完成但无 content block，仅 openai 格式)。默认 2 次、指数退避。
+	// Empty：SDK Empty响应Retry(完成但无 content block，仅 openai 格式)。默认 2 次、指数退避。
 	Empty RetryRule `json:"empty"`
-	// Stream：同 provider 安全窗口重试(未交付输出前的断流重放)。默认 2 次、0.5s 起指数(封顶 4s)。
+	// Stream：同 provider 安全窗口Retry(未交付输出前的断流重放)。默认 2 次、0.5s 起指数(封顶 4s)。
 	Stream RetryRule `json:"stream"`
-	// Breaker：轮询熔断。Attempts=连续几次瞬时失败触发熔断(默认 3，-1=瞬时失败不熔断，
-	// 硬失败如余额不足/密钥失效仍立即熔断)；IntervalMS=固定冷却时长(0=默认 1/5/30min 梯度)。
+	// Breaker：Polling熔断。Attempts=连续几次瞬时Failed触发熔断(默认 3，-1=瞬时Failed不熔断，
+	// 硬Failed如Insufficient balance/密钥失效仍立即熔断)；IntervalMS=固定冷却时长(0=默认 1/5/30min 梯度)。
 	Breaker RetryRule `json:"breaker"`
-	// Intent：worker 以 model_error 收场后的整条意图重跑。默认 2 次、固定 3s。
+	// Intent：worker 以 model_error 收场后的整条IntentRe-run。默认 2 次、固定 3s。
 	Intent RetryRule `json:"intent"`
 }
 
