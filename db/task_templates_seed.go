@@ -16,32 +16,46 @@ type builtinTaskTemplate struct {
 
 var builtinTaskTemplates = []builtinTaskTemplate{
 	{
-		Category:    "渗透测试",
-		Name:        "单域名全量渗透",
-		Description: "目标：",
-		Goal: "对任务描述中给出的目标开展 SRC 漏洞挖掘，按以下节奏推进：先确认范围并枚举全部存活 Web 入口（含非 80/443 端口、" +
-			"JS 文件与页面中引用的接口）；对每个入口摸清功能面（参数、身份体系、业务动作）后逐漏洞类探测；对疑点更换 payload、" +
-			"参数变体、不同身份视角做多轮验证；每登记一个可收漏洞后回到未穷尽的入口继续。完成标准是范围内每个存活资产的" +
-			"每个可发现接口都测到、主要漏洞面探尽，而非已发现漏洞或已测接口的数量。",
+		Category:    "Penetration Testing",
+		Name:        "Single-Domain Full Penetration Test",
+		Description: "Target: ",
+		Goal: "Conduct bug-bounty-style vulnerability discovery against the target given in the task description, " +
+			"following this cadence: first confirm scope and enumerate every live web entry point (including " +
+			"non-80/443 ports and endpoints referenced in JS files and pages); for each entry point, map its " +
+			"functional surface (parameters, identity/auth model, business actions) before probing vulnerability " +
+			"class by vulnerability class; for any suspicious finding, run multiple rounds of verification with " +
+			"varied payloads, parameter variants, and different identity perspectives; after logging each confirmed " +
+			"finding, return to any entry points not yet exhausted and continue. Completion means every discoverable " +
+			"endpoint of every live asset in scope has been tested and the main attack surface is exhausted — not a " +
+			"count of findings or endpoints tested.",
 	},
 	{
-		Category:    "渗透测试",
-		Name:        "批量资产全量渗透",
-		Description: "清单：",
-		Goal: "对任务描述中给出的资产清单开展 SRC 漏洞挖掘。清单可能是粘贴文本或文件路径，是路径须先读取文件获得完整清单，" +
-			"并把清单内全部目标登记进测试范围。先做存活确认与价值分层，优先测试高价值目标（有登录、支付、API、管理面或敏感业务的资产）。" +
-			"挖掘节奏：枚举每个存活资产的全部 Web 入口（含非 80/443 端口、JS 中引用的接口）；对每个入口摸清功能面后逐漏洞类探测；" +
-			"对疑点更换 payload、参数变体、不同身份视角做多轮验证；每登记一个可收漏洞后回到未穷尽的入口继续。" +
-			"完成标准是清单内每个存活资产的每个可发现接口都测到、主要漏洞面探尽，而非已发现漏洞或已测资产的数量。",
+		Category:    "Penetration Testing",
+		Name:        "Bulk Asset Full Penetration Test",
+		Description: "List: ",
+		Goal: "Conduct bug-bounty-style vulnerability discovery against the asset list given in the task description. " +
+			"The list may be pasted text or a file path — if it's a path, read the file first to get the full list, " +
+			"and register every target in it into the test scope. Start with liveness confirmation and value " +
+			"tiering, prioritizing high-value targets (assets with login, payment, API, admin panel, or sensitive " +
+			"business functionality). Discovery cadence: enumerate every web entry point of each live asset " +
+			"(including non-80/443 ports and endpoints referenced in JS); for each entry point, map its functional " +
+			"surface before probing vulnerability class by vulnerability class; for any suspicious finding, run " +
+			"multiple rounds of verification with varied payloads, parameter variants, and different identity " +
+			"perspectives; after logging each confirmed finding, return to any entry points not yet exhausted and " +
+			"continue. Completion means every discoverable endpoint of every live asset in the list has been tested " +
+			"and the main attack surface is exhausted — not a count of findings or assets tested.",
 	},
 	{
-		Category:    "资产梳理",
-		Name:        "资产梳理",
-		Description: "清单：",
-		Goal: "对任务描述中给出的资产清单完成资产梳理与攻击面测绘。清单可能是粘贴文本或文件路径，是路径须先读取文件获得完整清单。" +
-			"逐项确认存活状态；对每个存活资产做指纹识别与技术栈归类；发现的 Web 入口、端口服务、管理后台、API 接口、" +
-			"登录入口全部登记进资产图，作为后续渗透任务的输入。完成标准是清单内每一项都处理完毕，禁止抽查式收敛。" +
-			"本任务只做测绘，不做漏洞利用。",
+		Category:    "Asset Mapping",
+		Name:        "Asset Mapping",
+		Description: "List: ",
+		Goal: "Complete asset inventory and attack-surface mapping for the asset list given in the task description. " +
+			"The list may be pasted text or a file path — if it's a path, read the file first to get the full list. " +
+			"Confirm liveness item by item; fingerprint each live asset and classify its tech stack; register every " +
+			"discovered web entry point, port service, admin panel, API endpoint, and login entry into the asset " +
+			"graph as input for later penetration tasks. Completion means every item in the list has been processed " +
+			"— spot-checking to an early stop is not allowed. This task is mapping only; do not exploit " +
+			"vulnerabilities.",
 	},
 }
 

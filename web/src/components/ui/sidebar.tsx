@@ -65,6 +65,19 @@ function SidebarProvider({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
+  // React Compiler 1.0.0 (Next 16.4.6 / Turbopack) was observed miscompiling the
+  // toggleSidebar callback below: it tried to hoist the two inline `(open) => !open`
+  // updater closures into module-scope memo slots whose auto-generated single-letter
+  // names collided with unrelated imports already used elsewhere in the same chunk —
+  // so clicking the trigger called setOpenMobile/setOpen with an imported module
+  // reference instead of the updater function, and the mobile sidebar Sheet silently
+  // never opened (no console error, no exception). Tried rewriting the ternary as an
+  // if/else and passing a stable top-level function instead of an inline arrow;
+  // the compiler re-derived the same broken shape both times. Opting this one
+  // component out of compiler optimization avoids the bug; nothing here is
+  // perf-sensitive enough to need it.
+  "use no memo"
+
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
 

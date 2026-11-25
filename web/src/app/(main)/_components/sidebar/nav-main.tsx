@@ -86,9 +86,11 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
 
 export function NavMain({ items }: NavMainProps) {
   const rawPath = usePathname();
-  const { setOpenMobile } = useSidebar();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: close the mobile drawer after route navigation, including browser history.
-  React.useEffect(() => { setOpenMobile(false); }, [rawPath, setOpenMobile]);
+  // Closing the mobile drawer after a route change lives in AppSidebar, not here —
+  // see the comment there for why. NavMain itself unmounts/remounts every time the
+  // mobile drawer opens/closes (it's inside <Sheet>'s content, which Radix only
+  // mounts while open), so a guard ref kept here can't tell "first mount" from
+  // "remounted because the drawer just opened" — both start fresh as `true`.
   const activeUrl = activeNavigationUrl(
     rawPath,
     items.flatMap((group) => group.items.flatMap((item) => hasSubItems(item) ? item.subItems.map((sub) => sub.url) : [item.url])),
